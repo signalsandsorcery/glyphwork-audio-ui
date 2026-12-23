@@ -2,9 +2,9 @@
 
 # Glyphwork
 
-**Generic audio UI widgets: meters, knobs, faders, waveforms.**
+**Generic audio UI helpers in TypeScript. Widgets (meters, knobs, faders, waveforms) are planned.**
 
-Glyphwork is the component that provides the familiar controls and displays of an audio application. It is part of
+Glyphwork is the component for the familiar controls and displays of an audio application. It is part of
 [Signals & Sorcery](https://signalsandsorcery.com/), a platform for creating and playing interactive music, and one of the open-source audio
 components its apps are built from. It works on its own in your application.
 
@@ -19,8 +19,13 @@ ecosystem. [Studio](https://github.com/signalsandsorcery/studio) is the desktop 
 ## What it does
 
 Every audio application redraws the same controls: a level meter that doesn't flicker, a knob that drags the right
-way, a fader with a sensible taper, a waveform that zooms smoothly. Glyphwork is a set of these widgets, done once and
-done carefully:
+way, a fader with a sensible taper, a waveform that zooms smoothly. Glyphwork is meant to be a set of these, done once
+and done carefully.
+
+**Today** it is TypeScript types and small functions with no dependencies: meter scaling, transport text, waveform peaks,
+and the state of stems and trigger pads.
+
+**Planned** are the widgets:
 
 - **Level meters**: peak and RMS, with peak hold and clip indicators, fed by data rather than by polling.
 - **Knobs and sliders**: drag, fine adjust, double-click to reset, keyboard and scroll support, with value
@@ -33,19 +38,34 @@ done carefully:
 The first target is web technology (TypeScript, for browser and Electron user interfaces). A Rust-native widget set may
 follow if Rust user interfaces ask for it.
 
-## How it will be used
+## How it is used
 
-```tsx
-// Illustrative sketch: planned, not final.
-import { LevelMeter, Knob, Fader, WaveformView } from "glyphwork";
+```ts
+import {
+  downsamplePeaks,
+  formatTransport,
+  isStemAudiblyActive,
+  linearToDbfs,
+  meterFillRatio,
+} from "@signalsandsorcery/glyphwork";
 
-<LevelMeter source={meters.track(3)} />
-<Knob param={cutoff} onChange={(v) => client.setParam(cutoff.id, v)} />
-<Fader valueDb={-6} law="mixer" onChange={(db) => client.call("intent.apply", setVolume(track, db))} />
-<WaveformView peaks={peaks} playhead={position} onSelect={(range) => setSelection(range)} />
+// A meter for a peak of 0.5: about -6 dBFS, so the bar is 90 % full.
+console.log(linearToDbfs(0.5).toFixed(1), meterFillRatio(0.5).toFixed(2)); // -6.0 0.90
+
+// The transport as text.
+console.log(formatTransport({ playing: true, bar: 9, beat: 1, bpm: 120 })); // 9.1 @ 120.0 BPM
+
+// One second of a 440 Hz tone as 200 columns of a waveform.
+const tone = Float32Array.from({ length: 48_000 }, (_, i) => Math.sin((2 * Math.PI * 440 * i) / 48_000));
+console.log(downsamplePeaks(tone, 200).length); // 200
+
+// With one stem soloed, the others are silent.
+const drums = { muted: false, soloed: true };
+const bass = { muted: false, soloed: false };
+console.log(isStemAudiblyActive(bass, [drums, bass])); // false
 ```
 
-Widgets take display data in and emit editing intentions out. A piano roll doesn't change notes itself: it says "move
+Helpers and widgets take display data in and give editing intentions out. A piano roll won't change notes itself: it will say "move
 these notes by one beat", and your application (or an adapter over
 [Grimoire](https://github.com/signalsandsorcery/grimoire-daw-engine)'s protocol) turns that into an edit.
 
@@ -93,15 +113,15 @@ replaced by another crate or by your own code.
 | [Runecraft](https://signalsandsorcery.com/components/runecraft-audio-core/) | [runecraft-audio-core](https://github.com/signalsandsorcery/runecraft-audio-core) | Shared contracts, realtime safety, process isolation and realtime-safe logging: the floor every other component stands on |
 | [Orrery](https://signalsandsorcery.com/components/orrery-musical-time/) | [orrery-musical-time](https://github.com/signalsandsorcery/orrery-musical-time) | Tempo and meter, transports, bar, beat and sample maths, timed MIDI |
 | [Summoner](https://signalsandsorcery.com/components/summoner-plugin-host/) | [summoner-plugin-host](https://github.com/signalsandsorcery/summoner-plugin-host) | Out-of-process VST3 and Audio Unit plugin hosting with crash isolation |
-| [Aethergate](https://signalsandsorcery.com/components/aethergate-audio-platform/) | [aethergate-audio-platform](https://github.com/signalsandsorcery/aethergate-audio-platform) | Audio devices (cpal, CoreAudio, a fake device for tests) and shared-memory meters |
-| [Leyline](https://signalsandsorcery.com/components/leyline-audio-graph/) | [leyline-audio-graph](https://github.com/signalsandsorcery/leyline-audio-graph) | A realtime audio graph with delay compensation, and a compiler from an edit model to a graph |
-| [Cantrips](https://signalsandsorcery.com/components/cantrips-audio-dsp/) | [cantrips-audio-dsp](https://github.com/signalsandsorcery/cantrips-audio-dsp) | Built-in mixer DSP: sampler, fader, pan, meters, compressor |
+| [Aethergate](https://signalsandsorcery.com/components/aethergate-audio-platform/) | [aethergate-audio-platform](https://github.com/signalsandsorcery/aethergate-audio-platform) | Audio devices: CoreAudio, cpal, WASAPI and simulated devices (shared-memory meters planned) |
+| [Leyline](https://signalsandsorcery.com/components/leyline-audio-graph/) | [leyline-audio-graph](https://github.com/signalsandsorcery/leyline-audio-graph) | A realtime audio graph with delay compensation and frame-timed events |
+| [Cantrips](https://signalsandsorcery.com/components/cantrips-audio-dsp/) | [cantrips-audio-dsp](https://github.com/signalsandsorcery/cantrips-audio-dsp) | Mixer DSP: sampler, gain, pan, meters, compressor, limiter |
 | [Scriptorium](https://signalsandsorcery.com/components/scriptorium-audio-media/) | [scriptorium-audio-media](https://github.com/signalsandsorcery/scriptorium-audio-media) | Decode and encode, a sample store, streaming voices, crash-safe recording |
-| [Tapestry](https://signalsandsorcery.com/components/tapestry-session-model/) | [tapestry-session-model](https://github.com/signalsandsorcery/tapestry-session-model) | Tracks, clips, lanes and scenes; edits with undo; a crash-safe project store |
+| [Tapestry](https://signalsandsorcery.com/components/tapestry-session-model/) | [tapestry-session-model](https://github.com/signalsandsorcery/tapestry-session-model) | A crash-safe project store (tracks, clips, scenes and undo planned) |
 | [Procession](https://signalsandsorcery.com/components/procession-timeline-engine/) | [procession-timeline-engine](https://github.com/signalsandsorcery/procession-timeline-engine) | What plays in each block: regions, notes, automation, launches |
 | [Grimoire](https://signalsandsorcery.com/components/grimoire-daw-engine/) | [grimoire-daw-engine](https://github.com/signalsandsorcery/grimoire-daw-engine) | The assembled engine and its headless JSON-RPC protocol |
-| [Familiar](https://signalsandsorcery.com/components/familiar-plugin-sdk/) | [familiar-plugin-sdk](https://github.com/signalsandsorcery/familiar-plugin-sdk) | An SDK for plugins and panels that extend a Signals & Sorcery engine |
-| [Glyphwork](https://signalsandsorcery.com/components/glyphwork-audio-ui/) | [glyphwork-audio-ui](https://github.com/signalsandsorcery/glyphwork-audio-ui) | Audio UI widgets: meters, knobs, faders, waveforms |
+| [Familiar](https://signalsandsorcery.com/components/familiar-plugin-sdk/) | [familiar-plugin-sdk](https://github.com/signalsandsorcery/familiar-plugin-sdk) | Early extension SDK: a processor ABI and panel permission checks (panel API planned) |
+| [Glyphwork](https://signalsandsorcery.com/components/glyphwork-audio-ui/) | [glyphwork-audio-ui](https://github.com/signalsandsorcery/glyphwork-audio-ui) | Audio UI helpers in TypeScript (widgets planned) |
 
 The interactive side has its own repositories.
 [Wayfinder](https://github.com/signalsandsorcery/wayfinder-interactive-music) chooses and times the change from one
