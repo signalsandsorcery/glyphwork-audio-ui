@@ -10,7 +10,7 @@ components its apps are built from. It works on its own in your application.
 
 **Status: Early TypeScript primitives.** [The source entry](src/index.ts) includes meter, transport, waveform
 and stem-control helpers and types, [a slider](src/slider.ts), [a knob](src/knob.ts), [a fader](src/fader.ts), [a level meter](src/meter.ts),
-[piano keys](src/keyboard.ts), [a line view](src/line.ts) and [a piano roll](src/piano-roll.ts). The sections below describe the widget design.
+[piano keys](src/keyboard.ts), [a line view](src/line.ts), [a piano roll](src/piano-roll.ts), [a curve lane](src/curve.ts) and [a waveform view](src/waveform.ts). The sections below describe the widget design.
 
 **Documentation:** [signalsandsorcery.com/components/glyphwork-audio-ui](https://signalsandsorcery.com/components/glyphwork-audio-ui/) · [all components](https://signalsandsorcery.com/components/) · [for agents](https://signalsandsorcery.com/#for-agents) · [llms.txt](https://signalsandsorcery.com/llms.txt)
 
@@ -31,12 +31,11 @@ standing upright, and the **level meter** beside it shows average and peak, hold
 overload. And there are **piano keys** for a mouse,
 several fingers and the computer's keyboard, which light up when something else plays, a **line view** for a wave or a filter's curve, and a
 **piano roll**: notes on a grid, drawn, moved and shaped with a mouse, fingers or the keyboard. A **curve lane** does the same for the points of
-a curve over time, for automation.
+a curve over time, for automation. And there is a **waveform view**: a recording at any zoom, with a stretch that a hand marks and a play head.
 
 **Planned** are the widgets:
 
 - **Pan controls**: with the middle marked, and a law that matches the mixer's.
-- **Waveform views**: draw precomputed peaks at any zoom level, with selection and a play head.
 - **Transport displays**: bars, beats and time, from the engine's transport.
 
 The first target is web technology (TypeScript, for browser and Electron user interfaces). A Rust-native widget set may
@@ -213,6 +212,29 @@ show();
 `trace` is what is drawn: the curve's values at even places from the beginning to the end, as many as you like. How one point leads to the
 next is your engine's own rule, so let it say them. A press puts a point in, two presses on it take it out, and `playhead(at, value)` shows
 what is heard. Its colours are `--curve-line`, `--curve-point`, `--curve-chosen`, `--curve-head`, `--curve-ground` and more.
+
+A recording, in an empty `<div id="wave" style="height: 160px"></div>`:
+
+```ts
+import { bindWaveform, downsamplePeaks } from "@signalsandsorcery/glyphwork";
+
+const samples = Float32Array.from({ length: 480000 }, (_, n) => Math.sin(n / 40) * Math.exp(-(n % 48000) / 9000)); // ten seconds at 48,000 Hz
+const wave = bindWaveform(document.querySelector("#wave"), {
+  seek: (frame) => wave.playhead(frame),
+  stretch: (marked) => wave.mark(marked), // two frames, or null
+  drop: () => console.log("the hand let go: repeat this stretch"),
+}, { label: "Place in the recording", format: (frame) => `${Math.floor(frame / 48000)} s` });
+wave.show({
+  frames: samples.length,
+  step: 48000, // what an arrow key moves
+  peaks: (from, to, columns) => downsamplePeaks(samples.subarray(from, to), columns).flatMap(({ min, max }) => [min, max]),
+});
+```
+
+A press goes to a place, a drag marks a stretch, and its edges can be moved. The arrows go along, with Shift they mark, and Escape takes
+the stretch away. Your application holds the zoom: `look(from, to)` shows those frames. It is asked for `peaks` when the picture has to
+change and not while it plays, so take them from a file of peaks if the recording is long. Its colours are `--wave-line`, `--wave-head`,
+`--wave-stretch`, `--wave-pointer`, and `--wave-played` if what has been heard has a colour of its own.
 
 ### In a page without a bundler
 
