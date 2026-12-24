@@ -152,3 +152,16 @@ test("the application lights keys, and hears nothing of it", () => {
   assert.equal(with_("lit"), 1);
   assert.deepEqual(take(), []);
 });
+
+test("the press that did it comes along, so that a page can ask when it was", () => {
+  const heard = [];
+  const { finger, letter, made } = keyboard({ onDown: (key, velocity, event) => heard.push([key, event.type]), onUp: (key, event) => heard.push([-key, event?.type]) });
+  finger("down", 1, 20, 100);
+  finger("move", 1, 60, 100);
+  finger("up", 1, 60, 100);
+  letter("down", "KeyA");
+  letter("up", "KeyA");
+  letter("down", "KeyA");
+  made.remove();
+  assert.deepEqual(heard, [[60, "pointerdown"], [-60, "pointermove"], [62, "pointermove"], [-62, "pointerup"], [60, "keydown"], [-60, "keyup"], [60, "keydown"], [-60, undefined]]);
+});

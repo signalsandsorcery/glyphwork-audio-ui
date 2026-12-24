@@ -4,9 +4,13 @@ export interface KeyboardOptions {
   /** The first and the last key, as MIDI numbers: 60 is middle C. A black one at an end takes the white one beside it along. */
   low: number;
   high: number;
-  /** `velocity` is 1 to 127: louder nearer to the front edge of the key. */
-  onDown: (key: number, velocity: number) => void;
-  onUp: (key: number) => void;
+  /**
+   * `velocity` is 1 to 127: louder nearer to the front edge of the key. `event` is the press that did it: its `timeStamp` says when the
+   * finger came down, which is earlier than now if the page was busy.
+   */
+  onDown: (key: number, velocity: number, event: Event) => void;
+  /** Without `event` nobody let go: the page was left, or the keyboard was taken away. */
+  onUp: (key: number, event?: Event) => void;
   /** Whether the computer's keys play. The letters A to K are the white keys from a C on, W to U the black ones, Z and X change the octave. */
   letters?: boolean;
 }
@@ -100,20 +104,20 @@ export function bindKeyboard(element: HTMLElement, options: KeyboardOptions): Ke
   /** Which key each finger, letter or Enter holds. Two may hold the same one: it goes up with the last. */
   const holds = new Map<string, number>();
   const heldBy = (key: number): boolean => [...holds.values()].includes(key);
-  const hold = (hand: string, key: number | null, velocity = LETTER_VELOCITY): void => {
+  const hold = (hand: string, key: number | null, event?: Event, velocity = LETTER_VELOCITY): void => {
     const was = holds.get(hand);
     if (was === (key ?? undefined)) return;
     holds.delete(hand);
     if (was !== undefined && !heldBy(was)) {
       drawn.get(was)!.classList.remove("down");
-      onUp(was);
+      onUp(was, event);
     }
     if (key === null) return;
     const already = heldBy(key);
     holds.set(hand, key);
     if (already) return;
     drawn.get(key)!.classList.add("down");
-    onDown(key, velocity);
+    onDown(key, velocity, event!);
   };
   const letGo = (): void => { for (const hand of [...holds.keys()]) hold(hand, null); };
 
@@ -137,14 +141,14 @@ export function bindKeyboard(element: HTMLElement, options: KeyboardOptions): Ke
     // Every finger tells the keys where it goes, wherever it goes.
     keys.setPointerCapture(event.pointerId);
     const at = under(event);
-    if (at) hold(`finger ${event.pointerId}`, at.key, at.velocity);
+    if (at) hold(`finger ${event.pointerId}`, at.key, event, at.velocity);
   };
   const move = (event: PointerEvent): void => {
     if (!keys.hasPointerCapture(event.pointerId)) return;
     const at = under(event);
-    hold(`finger ${event.pointerId}`, at && at.key, at?.velocity);
+    hold(`finger ${event.pointerId}`, at && at.key, event, at?.velocity);
   };
-  const up = (event: PointerEvent): void => hold(`finger ${event.pointerId}`, null);
+  const up = (event: PointerEvent): void => hold(`finger ${event.pointerId}`, null, event);
 
   // ───────────── moving along ─────────────
 
@@ -191,9 +195,9 @@ export function bindKeyboard(element: HTMLElement, options: KeyboardOptions): Ke
     }
     const at = LETTERS.indexOf(event.code);
     if (at < 0 || event.repeat || !drawn.has(base + at)) return;
-    hold(event.code, base + at);
+    hold(event.code, base + at, event);
   };
-  const keyup = (event: KeyboardEvent): void => { hold(event.code, null); };
+  const keyup = (event: KeyboardEvent): void => { hold(event.code, null, event); };
   /** On the keyboard itself: arrows and Enter, for who does not see it. */
   const choose = (event: KeyboardEvent): void => {
     const step = { ArrowLeft: -1, ArrowRight: 1, ArrowDown: -12, ArrowUp: 12 }[event.key];
@@ -201,9 +205,9 @@ export function bindKeyboard(element: HTMLElement, options: KeyboardOptions): Ke
       if (drawn.has(chosen + step)) chosen += step;
       spoken.textContent = `${NAMES[chosen % 12]} ${Math.floor(chosen / 12) - 1}`;
       reveal(chosen);
-      if (holds.has("Enter")) hold("Enter", chosen);
+      if (holds.has("Enter")) hold("Enter", chosen, event);
     } else if (event.key === "Enter") {
-      if (!event.repeat) hold("Enter", chosen);
+      if (!event.repeat) hold("Enter", chosen, event);
     } else return;
     event.preventDefault();
   };
