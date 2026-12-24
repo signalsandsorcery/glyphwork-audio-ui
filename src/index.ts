@@ -117,3 +117,4 @@ export function formatTransport(state: TransportState): string {
 }
 
 export * from "./slider.js";
+export * from "./keyboard.js";
