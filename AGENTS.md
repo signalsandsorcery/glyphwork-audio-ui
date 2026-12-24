@@ -1,0 +1,22 @@
+# Notes for agents and contributors
+
+Audio UI helpers in TypeScript: meter scaling, transport text, waveform peaks, stem and trigger-pad state. The widgets are planned.
+
+Read [README.md](README.md) first: it says what exists today and what is planned. Do not use or document a planned API.
+
+## Rules
+
+- **Data in, plain values out.** A helper touches no DOM, no engine and no clock.
+- **No runtime dependencies.**
+- **A change comes with the test that fails without it.**
+
+## Before you push
+
+```sh
+tsc -p . --noEmit false --outDir dist
+node --test tests/index.test.mjs
+```
+
+This repository has no CI yet, so run them yourself before you push.
+
+The tests read `dist/`, so compile first. `tsc` is TypeScript's compiler; this repository does not install one. The commands were run with TypeScript 5.9 and Node 22. Do not commit `dist/`. The package is not on npm.
