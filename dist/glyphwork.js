@@ -1,4 +1,4 @@
-/* Glyphwork 0.1.0, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources 8ef520ac28b9733213b932252cba1d70897a2c3ccc83339ac8508af401f45755 */
+/* Glyphwork 0.1.0, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources b590c18c1d598a41b8ab2ad9b8073f96064885b80b633870156fb1b04f6abf84 */
 var Glyphwork = (() => {
 "use strict";
 const pull = (() => {
@@ -645,8 +645,8 @@ function noteAt(notes, view, x, y, ends) {
             continue;
         const from = (note.start - view.left) / view.ticks;
         const to = (note.start + note.length - view.left) / view.ticks;
-        // A short note keeps its middle: its end reaches out to the right.
-        const end = Math.max(from + (to - from) * 0.6, to - ends);
+        // A short note keeps its middle. One too narrow for two grips is moved wherever it is taken: its end is only the room behind it.
+        const end = to - from < ends * 1.5 ? to : Math.max(from + (to - from) * 0.6, to - ends);
         if (x >= from && x < to)
             return { note, end: x >= end };
         if (x >= to && x < to + ends * 0.6)
