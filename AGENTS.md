@@ -1,6 +1,6 @@
 # Notes for agents and contributors
 
-Audio UI helpers in TypeScript: meter scaling, transport text, waveform peaks, stem and trigger-pad state. The first widgets are a slider, a knob, piano keys and a line view; the others are planned.
+Audio UI helpers in TypeScript: meter scaling, transport text, waveform peaks, stem and trigger-pad state. The first widgets are a slider, a knob, piano keys, a line view and a piano roll; the others are planned.
 
 Read [README.md](README.md) first: it says what exists today and what is planned. Do not use or document a planned API.
 
