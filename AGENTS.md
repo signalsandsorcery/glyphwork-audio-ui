@@ -1,12 +1,13 @@
 # Notes for agents and contributors
 
-Audio UI helpers in TypeScript: meter scaling, transport text, waveform peaks, stem and trigger-pad state. The widgets are planned.
+Audio UI helpers in TypeScript: meter scaling, transport text, waveform peaks, stem and trigger-pad state. The first widget is a slider; the others are planned.
 
 Read [README.md](README.md) first: it says what exists today and what is planned. Do not use or document a planned API.
 
 ## Rules
 
-- **Data in, plain values out.** A helper touches no DOM, no engine and no clock.
+- **Data in, plain values out.** A helper touches no DOM, no engine and no clock. Only a widget, in a file of its own, touches
+  the elements it is given, and it tells what the person did and does nothing else.
 - **No runtime dependencies.**
 - **A change comes with the test that fails without it.**
 
@@ -14,7 +15,7 @@ Read [README.md](README.md) first: it says what exists today and what is planned
 
 ```sh
 tsc -p . --noEmit false --outDir dist
-node --test tests/index.test.mjs
+node --test tests/*.test.mjs
 ```
 
 This repository has no CI yet, so run them yourself before you push.

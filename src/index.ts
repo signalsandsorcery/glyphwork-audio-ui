@@ -115,3 +115,5 @@ export function meterFillRatio(linear: number, floorDb = -60): number {
 export function formatTransport(state: TransportState): string {
   return `${state.bar}.${state.beat} @ ${state.bpm.toFixed(1)} BPM`;
 }
+
+export * from "./slider.js";
