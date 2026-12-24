@@ -2,7 +2,7 @@
  * A knob: the same range input as the slider's, drawn round and turned by dragging up and down.
  * Keys, the double press, the text beside it and what a screen reader says are the slider's.
  */
-import { bareRange, oneStyle, pullUpright } from "./pull.js";
+import { bareRange, oneStyle, pullAlong } from "./pull.js";
 import { bindSlider } from "./slider.js";
 import type { Slider, SliderOptions } from "./slider.js";
 
@@ -29,7 +29,7 @@ export function bindKnob(input: HTMLInputElement, output: HTMLElement, options: 
   input.dataset.glyphwork = "knob";
   const slider = bindSlider(input, output, options);
   const stop = new AbortController();
-  pullUpright(input, () => WAY, stop.signal);
+  pullAlong(input, () => WAY, stop.signal);
   return {
     show: slider.show,
     remove() {

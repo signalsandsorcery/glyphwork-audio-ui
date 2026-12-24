@@ -2,15 +2,15 @@
 
 # Glyphwork
 
-**Generic audio UI helpers in TypeScript, and the first widgets: a slider, a knob, a fader, a level meter, piano keys, a line view and a piano roll. Waveforms are planned.**
+**Generic audio UI helpers in TypeScript, and the first widgets: a slider, a knob, a fader, a pan control, a level meter, piano keys, a line view, a piano roll, a curve lane, a waveform view and a transport display.**
 
 Glyphwork is the component for the familiar controls and displays of an audio application. It is part of
 [Signals & Sorcery](https://signalsandsorcery.com/), a platform for creating and playing interactive music, and one of the open-source audio
 components its apps are built from. It works on its own in your application.
 
-**Status: [Ready to use](https://signalsandsorcery.com/components/#what-the-status-means).** Nine widgets, at work in nine of our [example apps](https://signalsandsorcery.com/examples/), which run in Chrome and in WebKit, Safari's engine. It is not on npm yet: take [one file](dist) from this repository. [The source entry](src/index.ts) includes meter, transport, waveform
-and stem-control helpers and types, [a slider](src/slider.ts), [a knob](src/knob.ts), [a fader](src/fader.ts), [a level meter](src/meter.ts),
-[piano keys](src/keyboard.ts), [a line view](src/line.ts), [a piano roll](src/piano-roll.ts), [a curve lane](src/curve.ts) and [a waveform view](src/waveform.ts). The sections below describe the widget design.
+**Status: [Ready to use](https://signalsandsorcery.com/components/#what-the-status-means).** Eleven widgets, nine of them at work in our [example apps](https://signalsandsorcery.com/examples/), which run in Chrome and in WebKit, Safari's engine. It is not on npm yet: take [one file](dist) from this repository. [The source entry](src/index.ts) includes meter, transport, waveform
+and stem-control helpers and types, [a slider](src/slider.ts), [a knob](src/knob.ts), [a fader](src/fader.ts), [a pan control](src/pan.ts), [a level meter](src/meter.ts),
+[piano keys](src/keyboard.ts), [a line view](src/line.ts), [a piano roll](src/piano-roll.ts), [a curve lane](src/curve.ts), [a waveform view](src/waveform.ts) and [a transport display](src/transport.ts). The sections below describe the widget design.
 
 **Documentation:** [signalsandsorcery.com/components/glyphwork-audio-ui](https://signalsandsorcery.com/components/glyphwork-audio-ui/) · [all components](https://signalsandsorcery.com/components/) · [for agents](https://signalsandsorcery.com/#for-agents) · [llms.txt](https://signalsandsorcery.com/llms.txt)
 
@@ -28,15 +28,11 @@ and the state of stems and trigger pads. The first widget is a **slider**: the b
 unit beside it, spoken by screen readers, which goes back to a first value on a double-click or a double-tap. A **knob** is
 the same input drawn round: it turns by dragging up and down, finely with Shift. A **fader** is it
 standing upright, and the **level meter** beside it shows average and peak, holds the highest peak for a moment and lights a lamp on
-overload. And there are **piano keys** for a mouse,
+overload. A **pan control** is a short bar that fills from its middle to the side, and catches there. And there are **piano keys** for a mouse,
 several fingers and the computer's keyboard, which light up when something else plays, a **line view** for a wave or a filter's curve, and a
 **piano roll**: notes on a grid, drawn, moved and shaped with a mouse, fingers or the keyboard. A **curve lane** does the same for the points of
-a curve over time, for automation. And there is a **waveform view**: a recording at any zoom, with a stretch that a hand marks and a play head.
-
-**Planned** are the widgets:
-
-- **Pan controls**: with the middle marked, and a law that matches the mixer's.
-- **Transport displays**: bars, beats and time, from the engine's transport.
+a curve over time, for automation. And there is a **waveform view**: a recording at any zoom, with a stretch that a hand marks and a play head. A **transport display** shows
+bar, beat and time in digits that stand still while they count.
 
 The first target is web technology (TypeScript, for browser and Electron user interfaces). A Rust-native widget set may
 follow if Rust user interfaces ask for it.
@@ -123,6 +119,34 @@ meter.show([{ peak: 0.5, rms: 0.2 }, { peak: 0.4, rms: 0.2 }]); // left and righ
 
 The fader's look is in `--fader-width` (44px), `--fader-height` (180px), `--fader-cap`, `--fader-mark` and `--fader-track`, the meter's
 in `--meter-average`, `--meter-peak`, `--meter-over` and `--meter-ground`. A press on the meter puts its lamp out.
+
+A pan control, for `<input id="pan" type="range" min="-100" max="100" value="0" aria-label="Pan">` and an `<output id="panText">`:
+
+```ts
+import { bindPan } from "@signalsandsorcery/glyphwork";
+
+const pan = bindPan(document.querySelector("#pan"), document.querySelector("#panText"), {
+  onInput: (place) => console.log(place), // -100 is left, 100 is right
+});
+pan.show(-30); // writes and speaks "left 30"
+```
+
+It is pulled sideways, finely with Shift, and holds on to the middle for a moment, so that the middle is easy to hit. A double press goes
+there. It says a place and not a level: how loud each side gets for it is your mixer's rule. For other words give it a `format`. Its look is
+in `--pan-width` (72px), `--pan-height` (24px, for a finger 44px), `--pan-fill`, `--pan-track`, `--pan-middle` and `--pan-mark`.
+
+A transport display, in an empty `<div id="place"></div>`:
+
+```ts
+import { bindTransport } from "@signalsandsorcery/glyphwork";
+
+const place = bindTransport(document.querySelector("#place"));
+place.show({ bar: 9, beat: 1, seconds: 16.2 }); // 9.1  0:16
+```
+
+Call `show` for each picture of the screen: the page is touched only when a digit changes. Without `seconds` there is no time. A screen
+reader reads "bar 9, beat 1, 0:16" when asked and does not count along; for other words give it a `format`. Font, size and colour are your
+page's, and its two parts are `[data-part="place"]` and `[data-part="time"]`.
 
 Piano keys, in an empty `<div id="keys"></div>`:
 

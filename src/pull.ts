@@ -1,4 +1,4 @@
-/** What a knob and a fader share: a range input that is drawn by its own background and pulled up and down. Not for applications. */
+/** What a knob, a fader and a pan control share: a range input that is drawn by its own background and pulled. Not for applications. */
 
 /** With Shift the hand moves the value a tenth as far. */
 const FINE = 0.1;
@@ -22,26 +22,33 @@ ${one}::-moz-range-thumb { width: 0; height: 0; opacity: 0; }
 `;
 
 /**
- * Up is more, and `way()` pixels are the whole way from one end to the other. Nothing jumps to where it is pressed. The input says
- * "input" and "change" as if the browser had moved it.
+ * Up is more, or `sideways` right is, and `way()` pixels are the whole way from one end to the other. Nothing jumps to where it is
+ * pressed. `settle` may hold a value at a place that is easy to hit; with Shift it is not asked. The input says "input" and "change" as
+ * if the browser had moved it.
  */
-export function pullUpright(input: HTMLInputElement, way: () => number, signal: AbortSignal): void {
+export function pullAlong(
+  input: HTMLInputElement,
+  way: () => number,
+  signal: AbortSignal,
+  { sideways = false, settle = (at) => at }: { sideways?: boolean; settle?: (at: number) => number } = {},
+): void {
   /** The finger that pulls, where it was last, and where it has pulled the input to, between the steps too. */
-  let hand: { id: number; y: number; at: number; pulled: boolean } | null = null;
+  let hand: { id: number; from: number; at: number; pulled: boolean } | null = null;
+  const along = (event: PointerEvent): number => (sideways ? event.clientX : -event.clientY);
   const say = (what: string): void => { input.dispatchEvent(new Event(what, { bubbles: true })); };
   input.addEventListener("pointerdown", (event) => {
     if (event.button || hand || input.disabled) return;
     input.focus({ preventScroll: true });
     input.setPointerCapture(event.pointerId);
-    hand = { id: event.pointerId, y: event.clientY, at: Number(input.value), pulled: false };
+    hand = { id: event.pointerId, from: along(event), at: Number(input.value), pulled: false };
   }, { signal });
   input.addEventListener("pointermove", (event) => {
     if (hand?.id !== event.pointerId) return;
     const [min, max, was] = [Number(input.min || 0), Number(input.max || 100), input.value];
-    const up = ((hand.y - event.clientY) / Math.max(1, way())) * (event.shiftKey ? FINE : 1);
-    hand.y = event.clientY;
-    hand.at = Math.min(max, Math.max(min, hand.at + up * (max - min)));
-    input.value = String(hand.at);
+    const more = ((along(event) - hand.from) / Math.max(1, way())) * (event.shiftKey ? FINE : 1);
+    hand.from = along(event);
+    hand.at = Math.min(max, Math.max(min, hand.at + more * (max - min)));
+    input.value = String(event.shiftKey ? hand.at : settle(hand.at));
     if (input.value === was) return;
     hand.pulled = true;
     say("input");
