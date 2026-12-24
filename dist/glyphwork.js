@@ -1,4 +1,4 @@
-/* Glyphwork 0.1.0, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources c0cf324c4e4e64efa08f89e60fed35e317f2bda886eb6514f9eab0f32053447d */
+/* Glyphwork 0.1.0, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources 7e05a795bdfcad8049f85cc8d2fa658c5a1cc32b78b56889676337652394b89a */
 var Glyphwork = (() => {
 "use strict";
 const place = (() => {
@@ -379,7 +379,7 @@ function bindCurve(host, on, options) {
 return { pointAt, roomFor, bindCurve };
 })();
 const pull = (() => {
-/** What a knob and a fader share: a range input that is drawn by its own background and pulled up and down. Not for applications. */
+/** What a knob, a fader and a pan control share: a range input that is drawn by its own background and pulled. Not for applications. */
 /** With Shift the hand moves the value a tenth as far. */
 const FINE = 0.1;
 /** Puts a widget's own style into the page, once. */
@@ -400,28 +400,30 @@ ${one}::-moz-range-track, ${one}::-moz-range-progress { background: none; border
 ${one}::-moz-range-thumb { width: 0; height: 0; opacity: 0; }
 `;
 /**
- * Up is more, and `way()` pixels are the whole way from one end to the other. Nothing jumps to where it is pressed. The input says
- * "input" and "change" as if the browser had moved it.
+ * Up is more, or `sideways` right is, and `way()` pixels are the whole way from one end to the other. Nothing jumps to where it is
+ * pressed. `settle` may hold a value at a place that is easy to hit; with Shift it is not asked. The input says "input" and "change" as
+ * if the browser had moved it.
  */
-function pullUpright(input, way, signal) {
+function pullAlong(input, way, signal, { sideways = false, settle = (at) => at } = {}) {
     /** The finger that pulls, where it was last, and where it has pulled the input to, between the steps too. */
     let hand = null;
+    const along = (event) => (sideways ? event.clientX : -event.clientY);
     const say = (what) => { input.dispatchEvent(new Event(what, { bubbles: true })); };
     input.addEventListener("pointerdown", (event) => {
         if (event.button || hand || input.disabled)
             return;
         input.focus({ preventScroll: true });
         input.setPointerCapture(event.pointerId);
-        hand = { id: event.pointerId, y: event.clientY, at: Number(input.value), pulled: false };
+        hand = { id: event.pointerId, from: along(event), at: Number(input.value), pulled: false };
     }, { signal });
     input.addEventListener("pointermove", (event) => {
         if (hand?.id !== event.pointerId)
             return;
         const [min, max, was] = [Number(input.min || 0), Number(input.max || 100), input.value];
-        const up = ((hand.y - event.clientY) / Math.max(1, way())) * (event.shiftKey ? FINE : 1);
-        hand.y = event.clientY;
-        hand.at = Math.min(max, Math.max(min, hand.at + up * (max - min)));
-        input.value = String(hand.at);
+        const more = ((along(event) - hand.from) / Math.max(1, way())) * (event.shiftKey ? FINE : 1);
+        hand.from = along(event);
+        hand.at = Math.min(max, Math.max(min, hand.at + more * (max - min)));
+        input.value = String(event.shiftKey ? hand.at : settle(hand.at));
         if (input.value === was)
             return;
         hand.pulled = true;
@@ -443,7 +445,7 @@ function pullUpright(input, way, signal) {
         input.addEventListener(type, (event) => { if (event.cancelable)
             event.preventDefault(); }, { passive: false, signal });
 }
-return { oneStyle, bareRange, pullUpright };
+return { oneStyle, bareRange, pullAlong };
 })();
 const slider = (() => {
 /** Two presses this close in time are one double press. */
@@ -562,7 +564,7 @@ return { bindSlider };
 })();
 const fader = (() => {
 /** A fader: the slider's range input standing upright, as on a mixing desk. All but its look and its drag is the slider's. */
-const { bareRange, oneStyle, pullUpright } = pull;
+const { bareRange, oneStyle, pullAlong } = pull;
 const { bindSlider } = slider;
 /** The cap's height in pixels. Its middle goes from half of that above the lower edge to half of that below the upper one. */
 const FADER_CAP = 28;
@@ -597,7 +599,7 @@ function bindFader(input, output, options) {
     const slider = bindSlider(input, output, options);
     const stop = new AbortController();
     // The cap stays under the hand.
-    pullUpright(input, () => input.clientHeight - FADER_CAP, stop.signal);
+    pullAlong(input, () => input.clientHeight - FADER_CAP, stop.signal);
     return {
         show: slider.show,
         remove() {
@@ -858,7 +860,7 @@ const knob = (() => {
  * A knob: the same range input as the slider's, drawn round and turned by dragging up and down.
  * Keys, the double press, the text beside it and what a screen reader says are the slider's.
  */
-const { bareRange, oneStyle, pullUpright } = pull;
+const { bareRange, oneStyle, pullAlong } = pull;
 const { bindSlider } = slider;
 /** So many pixels of dragging are the whole way from one end to the other; ten times as many with Shift. */
 const WAY = 200;
@@ -881,7 +883,7 @@ function bindKnob(input, output, options) {
     input.dataset.glyphwork = "knob";
     const slider = bindSlider(input, output, options);
     const stop = new AbortController();
-    pullUpright(input, () => WAY, stop.signal);
+    pullAlong(input, () => WAY, stop.signal);
     return {
         show: slider.show,
         remove() {
@@ -971,6 +973,68 @@ function bindLine(canvas, options) {
     };
 }
 return { bindLine };
+})();
+const pan = (() => {
+/**
+ * A pan control: a range input drawn as a short bar that fills from its middle to the side. It is pulled sideways and catches in the
+ * middle; keys, the double press and the text beside it are the slider's.
+ */
+const { bareRange, oneStyle, pullAlong } = pull;
+const { bindSlider } = slider;
+/** So many pixels of dragging are the way from one side to the other; ten times as many with Shift. */
+const WAY = 200;
+/** This part of the whole way, on each side of the middle, still is the middle. */
+const CATCH = 0.03;
+const PAN = 'input[data-glyphwork="pan"][data-glyphwork]';
+const STYLE = `${bareRange(PAN)}
+${PAN} {
+  cursor: ew-resize; direction: ltr; width: var(--pan-width, 72px); height: var(--pan-height, 24px); border-radius: 4px;
+  background:
+    linear-gradient(var(--pan-mark, #f4f6f8), var(--pan-mark, #f4f6f8)) var(--fill) center / 3px min(100%, 24px) no-repeat,
+    linear-gradient(var(--pan-middle, #8a96a3), var(--pan-middle, #8a96a3)) center / 1px min(100%, 24px) no-repeat,
+    linear-gradient(90deg, transparent min(50%, var(--fill)), var(--pan-fill, #78b9c4) 0 max(50%, var(--fill)), transparent 0) center / 100% 8px no-repeat,
+    linear-gradient(var(--pan-track, #55606c), var(--pan-track, #55606c)) center / 100% 8px no-repeat;
+}
+@media (pointer: coarse) { ${PAN} { height: var(--pan-height, 44px); } }
+`;
+/** A place between the sides, from -1 to 1, in words: "left 30", "centre", "right 100". */
+function panText(place) {
+    const much = Math.round(100 * Math.min(1, Math.abs(place)));
+    return much ? `${place < 0 ? "left" : "right"} ${much}` : "centre";
+}
+/**
+ * Makes `input`, an `<input type="range">` with its `min`, `max` and `step`, a pan control: `min` is left, `max` is right, and the
+ * middle between them is the centre, where a double press goes unless there is a `home`. It says where the sound is to stand; how loud
+ * each side gets for that is your mixer's rule. Its look is in the style properties `--pan-width` (72px), `--pan-height` (24px, for a
+ * finger 44px),
+ * `--pan-fill`, `--pan-track`, `--pan-middle` and `--pan-mark`.
+ */
+function bindPan(input, output, options) {
+    const [low, high] = [Number(input.min || 0), Number(input.max || 100)];
+    const [middle, half] = [(low + high) / 2, (high - low) / 2];
+    oneStyle(input.ownerDocument, "pan", STYLE);
+    input.dataset.glyphwork = "pan";
+    const slider = bindSlider(input, output, {
+        unit: "",
+        home: middle,
+        format: (value) => panText((value - middle) / half),
+        ...options,
+    });
+    const stop = new AbortController();
+    pullAlong(input, () => WAY, stop.signal, {
+        sideways: true,
+        settle: (at) => (Math.abs(at - middle) <= 2 * half * CATCH ? middle : at),
+    });
+    return {
+        show: slider.show,
+        remove() {
+            stop.abort();
+            delete input.dataset.glyphwork;
+            slider.remove();
+        },
+    };
+}
+return { panText, bindPan };
 })();
 const piano_roll = (() => {
 /**
@@ -2111,7 +2175,7 @@ function meterFillRatio(linear, floorDb = -60) {
 function formatTransport(state) {
     return `${state.bar}.${state.beat} @ ${state.bpm.toFixed(1)} BPM`;
 }
-return { ...slider, ...keyboard, ...scale, ...knob, ...line, ...place, ...piano_roll, ...fader, ...meter, ...curve, ...waveform, isStemAudiblyActive, triggerPadStatus, downsamplePeaks, linearToDbfs, meterFillRatio, formatTransport };
+return { ...slider, ...keyboard, ...scale, ...knob, ...line, ...pan, ...place, ...piano_roll, ...fader, ...meter, ...curve, ...waveform, isStemAudiblyActive, triggerPadStatus, downsamplePeaks, linearToDbfs, meterFillRatio, formatTransport };
 })();
 return index;
 })();

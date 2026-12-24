@@ -1,5 +1,5 @@
 /** A fader: the slider's range input standing upright, as on a mixing desk. All but its look and its drag is the slider's. */
-import { bareRange, oneStyle, pullUpright } from "./pull.js";
+import { bareRange, oneStyle, pullAlong } from "./pull.js";
 import type { Scale } from "./scale.js";
 import { bindSlider } from "./slider.js";
 import type { Slider, SliderOptions } from "./slider.js";
@@ -40,7 +40,7 @@ export function bindFader(input: HTMLInputElement, output: HTMLElement, options:
   const slider = bindSlider(input, output, options);
   const stop = new AbortController();
   // The cap stays under the hand.
-  pullUpright(input, () => input.clientHeight - FADER_CAP, stop.signal);
+  pullAlong(input, () => input.clientHeight - FADER_CAP, stop.signal);
   return {
     show: slider.show,
     remove() {
