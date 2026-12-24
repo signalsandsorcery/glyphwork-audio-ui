@@ -1,0 +1,58 @@
+/** What a knob and a fader share: a range input that is drawn by its own background and pulled up and down. Not for applications. */
+
+/** With Shift the hand moves the value a tenth as far. */
+const FINE = 0.1;
+
+/** Puts a widget's own style into the page, once. */
+export function oneStyle(page: Document, name: string, text: string): void {
+  if (page.querySelector(`style[data-glyphwork=${name}]`)) return;
+  const style = page.createElement("style");
+  style.dataset.glyphwork = name;
+  style.textContent = text;
+  page.head.append(style);
+}
+
+/** Rules that hide what the browser draws of a range input. */
+export const bareRange = (one: string): string => `
+${one} { appearance: none; -webkit-appearance: none; box-sizing: border-box; margin: 0; padding: 0; border: 0; touch-action: none; cursor: ns-resize; }
+${one}::-webkit-slider-runnable-track { appearance: none; -webkit-appearance: none; background: none; border: 0; }
+${one}::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 0; height: 0; opacity: 0; }
+${one}::-moz-range-track, ${one}::-moz-range-progress { background: none; border: 0; }
+${one}::-moz-range-thumb { width: 0; height: 0; opacity: 0; }
+`;
+
+/**
+ * Up is more, and `way()` pixels are the whole way from one end to the other. Nothing jumps to where it is pressed. The input says
+ * "input" and "change" as if the browser had moved it.
+ */
+export function pullUpright(input: HTMLInputElement, way: () => number, signal: AbortSignal): void {
+  /** The finger that pulls, where it was last, and where it has pulled the input to, between the steps too. */
+  let hand: { id: number; y: number; at: number; pulled: boolean } | null = null;
+  const say = (what: string): void => { input.dispatchEvent(new Event(what, { bubbles: true })); };
+  input.addEventListener("pointerdown", (event) => {
+    if (event.button || hand || input.disabled) return;
+    input.focus({ preventScroll: true });
+    input.setPointerCapture(event.pointerId);
+    hand = { id: event.pointerId, y: event.clientY, at: Number(input.value), pulled: false };
+  }, { signal });
+  input.addEventListener("pointermove", (event) => {
+    if (hand?.id !== event.pointerId) return;
+    const [min, max, was] = [Number(input.min || 0), Number(input.max || 100), input.value];
+    const up = ((hand.y - event.clientY) / Math.max(1, way())) * (event.shiftKey ? FINE : 1);
+    hand.y = event.clientY;
+    hand.at = Math.min(max, Math.max(min, hand.at + up * (max - min)));
+    input.value = String(hand.at);
+    if (input.value === was) return;
+    hand.pulled = true;
+    say("input");
+  }, { signal });
+  const release = (event: PointerEvent): void => {
+    if (hand?.id !== event.pointerId) return;
+    const { pulled } = hand;
+    hand = null;
+    if (pulled) say("change");
+  };
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const) input.addEventListener(type, release, { signal });
+  // Otherwise the browser moves the input itself, to where it was pressed.
+  for (const type of ["mousedown", "touchstart"]) input.addEventListener(type, (event) => event.preventDefault(), { passive: false, signal });
+}

@@ -2,14 +2,14 @@
 
 # Glyphwork
 
-**Generic audio UI helpers in TypeScript, and the first widgets: a slider, a knob, piano keys, a line view and a piano roll. Meters and waveforms are planned.**
+**Generic audio UI helpers in TypeScript, and the first widgets: a slider, a knob, a fader, a level meter, piano keys, a line view and a piano roll. Waveforms are planned.**
 
 Glyphwork is the component for the familiar controls and displays of an audio application. It is part of
 [Signals & Sorcery](https://signalsandsorcery.com/), a platform for creating and playing interactive music, and one of the open-source audio
 components its apps are built from. It works on its own in your application.
 
 **Status: Early TypeScript primitives.** [The source entry](src/index.ts) includes meter, transport, waveform
-and stem-control helpers and types, [a slider](src/slider.ts), [a knob](src/knob.ts),
+and stem-control helpers and types, [a slider](src/slider.ts), [a knob](src/knob.ts), [a fader](src/fader.ts), [a level meter](src/meter.ts),
 [piano keys](src/keyboard.ts), [a line view](src/line.ts) and [a piano roll](src/piano-roll.ts). The sections below describe the widget design.
 
 **Documentation:** [signalsandsorcery.com/components/glyphwork-audio-ui](https://signalsandsorcery.com/components/glyphwork-audio-ui/) · [all components](https://signalsandsorcery.com/components/) · [for agents](https://signalsandsorcery.com/#for-agents) · [llms.txt](https://signalsandsorcery.com/llms.txt)
@@ -26,14 +26,15 @@ and done carefully.
 **Today** it is TypeScript types and small functions with no dependencies: meter scaling, transport text, waveform peaks,
 and the state of stems and trigger pads. The first widget is a **slider**: the browser's own range input with its value and
 unit beside it, spoken by screen readers, which goes back to a first value on a double-click or a double-tap. A **knob** is
-the same input drawn round: it turns by dragging up and down, finely with Shift. And there are **piano keys** for a mouse,
+the same input drawn round: it turns by dragging up and down, finely with Shift. A **fader** is it
+standing upright, and the **level meter** beside it shows average and peak, holds the highest peak for a moment and lights a lamp on
+overload. And there are **piano keys** for a mouse,
 several fingers and the computer's keyboard, which light up when something else plays, a **line view** for a wave or a filter's curve, and a
 **piano roll**: notes on a grid, drawn, moved and shaped with a mouse, fingers or the keyboard.
 
 **Planned** are the widgets:
 
-- **Level meters**: peak and RMS, with peak hold and clip indicators, fed by data rather than by polling.
-- **Faders and pan controls**: decibel tapers that match the mixer's law.
+- **Pan controls**: with the middle marked, and a law that matches the mixer's.
 - **Waveform views**: draw precomputed peaks at any zoom level, with selection and a play head.
 - **Transport displays**: bars, beats and time, from the engine's transport.
 
@@ -99,6 +100,29 @@ bindKnob(document.querySelector("#cutoff"), document.querySelector("#cutoffText"
 ```
 
 With a scale the input itself goes from 0 to 1, so read the value from `onInput`. A scale of your own is `{ place(value), value(place) }`.
+All three give back `remove()`, which stops listening and gives the input its own range again.
+
+A fader with a level meter, for `<input id="level" type="range" min="-100" max="6" step="0.1" value="0">` and
+`<canvas id="meter" style="width: 14px; height: 180px"></canvas>` side by side:
+
+```ts
+import { bindFader, bindMeter, FADER_CAP, levelScale } from "@signalsandsorcery/glyphwork";
+
+const scale = levelScale(-100, 6); // fine near the top, coarse below
+bindFader(document.querySelector("#level"), document.querySelector("#levelText"), {
+  unit: "",
+  format: (level) => (level <= -100 ? "off" : `${level.toFixed(1)} dB`),
+  home: 0,
+  scale,
+  onInput: (level) => console.log("the track goes to", level),
+});
+// With the fader's scale and half of its cap free, 0 dB is at the same height on both.
+const meter = bindMeter(document.querySelector("#meter"), { low: -100, high: 6, scale, inset: FADER_CAP / 2 });
+meter.show([{ peak: 0.5, rms: 0.2 }, { peak: 0.4, rms: 0.2 }]); // left and right; 1 is full level
+```
+
+The fader's look is in `--fader-width` (44px), `--fader-height` (180px), `--fader-cap`, `--fader-mark` and `--fader-track`, the meter's
+in `--meter-average`, `--meter-peak`, `--meter-over` and `--meter-ground`. A press on the meter puts its lamp out.
 
 Piano keys, in an empty `<div id="keys"></div>`:
 

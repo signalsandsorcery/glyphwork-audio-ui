@@ -5,7 +5,7 @@
 import type { Scale } from "./scale.js";
 
 export interface SliderOptions {
-  /** Shown and spoken after the value: "bpm", "%", "dB". */
+  /** Shown and spoken after the value: "bpm", "%", "dB". Empty when `format` writes it. */
   unit: string;
   /** The value a double-click or a double-tap goes back to. Without it they do nothing. */
   home?: number;
@@ -22,6 +22,8 @@ export interface SliderOptions {
 export interface Slider {
   /** Shows a value that comes from the application. `onInput` does not hear of it. */
   show(value: number): void;
+  /** Listens no more, and gives the input back its range. It can be bound again. */
+  remove(): void;
 }
 
 /** Two presses this close in time are one double press. */
@@ -32,15 +34,18 @@ const PAGE = 0.1;
 
 /**
  * Makes `input`, an `<input type="range">` with its `min`, `max` and `step`, a slider that writes its value to `output`.
- * How far it is filled is the style property `--fill`, from 0% to 100%, for the track's background.
+ * How far it is filled is the style property `--fill`, from 0% to 100%, for the track's background, and `--at`, from 0 to 1.
  */
 export function bindSlider(input: HTMLInputElement, output: HTMLElement, options: SliderOptions): Slider {
   const { unit, home, format = String, scale, onInput, onEnd } = options;
   let chosen = false; // since the last end
+  const stop = new AbortController();
+  const listen = { signal: stop.signal };
   const range = (): [number, number] => [Number(input.min || 0), Number(input.max || 100)];
   const [min, max] = range();
   const step = Number(input.step || 1); // not a number for "any"
   let kept = Number(input.value);
+  const own = { min: input.min, max: input.max, step: input.step };
   if (scale) Object.assign(input, { min: "0", max: "1", step: "0.0001" });
   /** Within the range and on the steps that the input had. */
   const onStep = (value: number): number => {
@@ -57,10 +62,14 @@ export function bindSlider(input: HTMLInputElement, output: HTMLElement, options
     const [low, high] = range(); // a page may change them
     const place = high > low ? (Number(input.value) - low) / (high - low) : 0;
     input.style.setProperty("--fill", `${100 * place}%`);
-    const small = input.ownerDocument.createElement("small");
-    small.textContent = unit;
-    output.replaceChildren(`${format(kept)} `, small);
-    input.setAttribute("aria-valuetext", `${format(kept)} ${unit}`);
+    input.style.setProperty("--at", String(place));
+    const text = format(kept);
+    if (unit) {
+      const small = input.ownerDocument.createElement("small");
+      small.textContent = unit;
+      output.replaceChildren(`${text} `, small);
+    } else output.replaceChildren(text);
+    input.setAttribute("aria-valuetext", unit ? `${text} ${unit}` : text);
   };
   const choose = (value: number): void => {
     show(value);
@@ -77,10 +86,10 @@ export function bindSlider(input: HTMLInputElement, output: HTMLElement, options
     const hand = input.value;
     if (!scale || read() !== kept) choose(read());
     if (scale) input.value = hand;
-  });
+  }, listen);
   // The browser says "change" when the hand lets go, and not when the scrolling page took the finger away.
-  input.addEventListener("change", end);
-  input.addEventListener("pointercancel", end);
+  input.addEventListener("change", end, listen);
+  input.addEventListener("pointercancel", end, listen);
 
   if (scale) {
     input.addEventListener("keydown", (event) => {
@@ -93,7 +102,7 @@ export function bindSlider(input: HTMLInputElement, output: HTMLElement, options
       if (to === kept) return;
       choose(to);
       end();
-    });
+    }, listen);
   }
   if (home !== undefined) {
     // By pointers and not by "dblclick" or "click": a finger on a range input makes neither. A press that dragged is no press.
@@ -101,7 +110,7 @@ export function bindSlider(input: HTMLInputElement, output: HTMLElement, options
     let last = never;
     let down = { x: 0, y: 0 };
     const near = (a: { x: number; y: number }, b: { x: number; y: number }, way: number): boolean => Math.abs(a.x - b.x) < way && Math.abs(a.y - b.y) < way;
-    input.addEventListener("pointerdown", (event) => { down = { x: event.clientX, y: event.clientY }; });
+    input.addEventListener("pointerdown", (event) => { down = { x: event.clientX, y: event.clientY }; }, listen);
     input.addEventListener("pointerup", (event) => {
       const up = { at: event.timeStamp, x: event.clientX, y: event.clientY };
       const still = near(up, down, 6);
@@ -110,8 +119,14 @@ export function bindSlider(input: HTMLInputElement, output: HTMLElement, options
       if (!again) return;
       choose(home);
       end();
-    });
+    }, listen);
   }
   show(kept);
-  return { show };
+  return {
+    show,
+    remove() {
+      stop.abort();
+      Object.assign(input, own, { value: String(kept) });
+    },
+  };
 }
