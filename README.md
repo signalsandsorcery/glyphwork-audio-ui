@@ -2,14 +2,14 @@
 
 # Glyphwork
 
-**Generic audio UI helpers in TypeScript, and the first widget: a slider. Meters, knobs, waveforms and a piano roll are planned.**
+**Generic audio UI helpers in TypeScript, and the first widgets: a slider and piano keys. Meters, knobs, waveforms and a piano roll are planned.**
 
 Glyphwork is the component for the familiar controls and displays of an audio application. It is part of
 [Signals & Sorcery](https://signalsandsorcery.com/), a platform for creating and playing interactive music, and one of the open-source audio
 components its apps are built from. It works on its own in your application.
 
 **Status: Early TypeScript primitives.** [The source entry](src/index.ts) includes meter, transport, waveform
-and stem-control helpers and types, and [a slider](src/slider.ts). The sections below describe the widget design.
+and stem-control helpers and types, [a slider](src/slider.ts) and [piano keys](src/keyboard.ts). The sections below describe the widget design.
 
 **Documentation:** [signalsandsorcery.com/components/glyphwork-audio-ui](https://signalsandsorcery.com/components/glyphwork-audio-ui/) · [all components](https://signalsandsorcery.com/components/) · [for agents](https://signalsandsorcery.com/#for-agents) · [llms.txt](https://signalsandsorcery.com/llms.txt)
 
@@ -24,7 +24,8 @@ and done carefully.
 
 **Today** it is TypeScript types and small functions with no dependencies: meter scaling, transport text, waveform peaks,
 and the state of stems and trigger pads. The first widget is a **slider**: the browser's own range input with its value and
-unit beside it, spoken by screen readers, which goes back to a first value on a double-click or a double-tap.
+unit beside it, spoken by screen readers, which goes back to a first value on a double-click or a double-tap. The second is
+**piano keys** for a mouse, several fingers and the computer's keyboard, which light up when something else plays.
 
 **Planned** are the widgets:
 
@@ -81,6 +82,24 @@ tempo.show(98); // from your application: onInput does not hear of it
 
 The look is yours: `--fill` on the input says how far it is filled, from 0% to 100%. For Undo there is `onEnd`: it comes once, when
 the hand lets go.
+
+Piano keys, in an empty `<div id="keys"></div>`:
+
+```ts
+import { bindKeyboard } from "@signalsandsorcery/glyphwork";
+
+const keys = bindKeyboard(document.querySelector("#keys"), {
+  low: 48, // MIDI numbers: 60 is middle C
+  high: 84,
+  onDown: (key, velocity) => console.log("down", key, velocity),
+  onUp: (key) => console.log("up", key),
+});
+keys.show(64, true); // your application plays this one: it lights up
+```
+
+They are 110 pixels high and as wide as the element. Where the white keys would be narrower than `--key-min`, 40 pixels, a strip above
+them moves along. The letters A to K play the white keys, W to U the black ones, and Z and X change the octave; `letters: false`
+turns that off. Every key goes up when the window loses the focus. Your own style for `b.black`, `b.down` and `b.lit` comes before theirs.
 
 ### In a page without a bundler
 
