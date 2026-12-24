@@ -7,7 +7,7 @@ import {
   linearToDbfs,
   meterFillRatio,
   triggerPadStatus,
-} from "../dist/index.js";
+} from "../build/index.js";
 
 test("isStemAudiblyActive respects mute and solo override", () => {
   const stems = [
