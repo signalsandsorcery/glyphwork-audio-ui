@@ -120,3 +120,4 @@ export * from "./slider.js";
 export * from "./keyboard.js";
 export * from "./scale.js";
 export * from "./knob.js";
+export * from "./line.js";

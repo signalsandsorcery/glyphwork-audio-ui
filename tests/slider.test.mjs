@@ -93,6 +93,7 @@ test("with a scale the way is not even: the middle of 20 to 20000 is 632", () =>
   input.value = 0.5;
   input.dispatchEvent(new Event("input"));
   assert.deepEqual(heard, [632]);
+  assert.equal(input.value, "0.5", "the hand stays where it is, although 632 lies a little beside it");
   assert.equal(output.text, "632 Hz");
   assert.equal(parseFloat(input.properties["--fill"]).toFixed(1), "50.0");
   input.value = 0.50001;
