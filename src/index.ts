@@ -121,3 +121,4 @@ export * from "./keyboard.js";
 export * from "./scale.js";
 export * from "./knob.js";
 export * from "./line.js";
+export * from "./piano-roll.js";

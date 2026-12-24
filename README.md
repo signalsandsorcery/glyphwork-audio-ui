@@ -2,7 +2,7 @@
 
 # Glyphwork
 
-**Generic audio UI helpers in TypeScript, and the first widgets: a slider, a knob, piano keys and a line view. Meters, waveforms and a piano roll are planned.**
+**Generic audio UI helpers in TypeScript, and the first widgets: a slider, a knob, piano keys, a line view and a piano roll. Meters and waveforms are planned.**
 
 Glyphwork is the component for the familiar controls and displays of an audio application. It is part of
 [Signals & Sorcery](https://signalsandsorcery.com/), a platform for creating and playing interactive music, and one of the open-source audio
@@ -10,7 +10,7 @@ components its apps are built from. It works on its own in your application.
 
 **Status: Early TypeScript primitives.** [The source entry](src/index.ts) includes meter, transport, waveform
 and stem-control helpers and types, [a slider](src/slider.ts), [a knob](src/knob.ts),
-[piano keys](src/keyboard.ts) and [a line view](src/line.ts). The sections below describe the widget design.
+[piano keys](src/keyboard.ts), [a line view](src/line.ts) and [a piano roll](src/piano-roll.ts). The sections below describe the widget design.
 
 **Documentation:** [signalsandsorcery.com/components/glyphwork-audio-ui](https://signalsandsorcery.com/components/glyphwork-audio-ui/) · [all components](https://signalsandsorcery.com/components/) · [for agents](https://signalsandsorcery.com/#for-agents) · [llms.txt](https://signalsandsorcery.com/llms.txt)
 
@@ -27,14 +27,14 @@ and done carefully.
 and the state of stems and trigger pads. The first widget is a **slider**: the browser's own range input with its value and
 unit beside it, spoken by screen readers, which goes back to a first value on a double-click or a double-tap. A **knob** is
 the same input drawn round: it turns by dragging up and down, finely with Shift. And there are **piano keys** for a mouse,
-several fingers and the computer's keyboard, which light up when something else plays, and a **line view** for a wave or a filter's curve.
+several fingers and the computer's keyboard, which light up when something else plays, a **line view** for a wave or a filter's curve, and a
+**piano roll**: notes on a grid, drawn, moved and shaped with a mouse, fingers or the keyboard.
 
 **Planned** are the widgets:
 
 - **Level meters**: peak and RMS, with peak hold and clip indicators, fed by data rather than by polling.
 - **Faders and pan controls**: decibel tapers that match the mixer's law.
 - **Waveform views**: draw precomputed peaks at any zoom level, with selection and a play head.
-- **A piano roll**: notes on a grid, with selection, moving, resizing and velocity.
 - **Transport displays**: bars, beats and time, from the engine's transport.
 
 The first target is web technology (TypeScript, for browser and Electron user interfaces). A Rust-native widget set may
@@ -135,6 +135,35 @@ curve.show(new Float32Array(300)); // as often as you like: it draws once for ea
 
 Its colours are the style properties `--line` and `--line-grid`.
 
+A piano roll, in an empty `<div id="roll" style="height: 400px"></div>`. It changes no note itself: it says what the person does, your
+application makes the edit, and `show` draws the result.
+
+```ts
+import { bindPianoRoll } from "@signalsandsorcery/glyphwork";
+
+let notes = [{ id: 1, start: 0, length: 480, key: 60, velocity: 100 }];
+const show = () => roll.show({ notes, length: 7680, beat: 480, beats: 4 }); // times in ticks, here 480 to a beat
+const roll = bindPianoRoll(document.querySelector("#roll"), {
+  add: (note) => { notes = [...notes, { ...note, id: Math.max(0, ...notes.map(({ id }) => id)) + 1, velocity: 100 }]; show(); },
+  select: (ids) => roll.choose(ids),
+  tap: (key) => console.log(key === null ? "silence" : `let key ${key} be heard`),
+  seek: (tick) => roll.mark(tick),
+  // A change under the hand: grab once, then drag, stretch or bend with how far it is from there, then drop or cancel.
+  grab: () => true,
+  drag: (ticks, keys) => console.log("the chosen notes, moved by", ticks, keys),
+  stretch: (ticks) => console.log("longer by", ticks),
+  bend: (velocity) => console.log("louder by", velocity),
+  drop: () => console.log("one step for Undo"),
+  cancel: () => console.log("back to where it was"),
+  remove: () => console.log("the chosen notes go"),
+});
+roll.setGrid(120);
+show();
+```
+
+Its colours are style properties of the element: `--roll-note`, `--roll-chosen`, `--roll-ground` and more, named in the source. Two fingers
+move and zoom, the wheel scrolls, with Ctrl it zooms the time and with Alt the keys. Arrows, Enter, Escape and Delete do all of it without a mouse.
+
 ### In a page without a bundler
 
 [`dist/glyphwork.js`](dist/glyphwork.js) is all of it as one plain script, with everything on the object `Glyphwork`:
@@ -149,7 +178,7 @@ Its colours are the style properties `--line` and `--line-grid`.
 </script>
 ```
 
-Helpers and widgets take display data in and give editing intentions out. A piano roll won't change notes itself: it will say "move
+Helpers and widgets take display data in and give editing intentions out. The piano roll doesn't change notes itself: it says "move
 these notes by one beat", and your application (or an adapter over
 [Grimoire](https://github.com/signalsandsorcery/grimoire-daw-engine)'s protocol) turns that into an edit.
 
