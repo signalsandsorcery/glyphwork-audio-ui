@@ -109,6 +109,9 @@ test("a finger on an empty place may scroll the page: only when it is lifted the
   assert.deepEqual(take(), [["add", 200, 80], ["select", 9], ["drop"]]);
   const touches = (at, value) => send("touchstart", { touches: [{ clientX: 9 + at, clientY: 109 - value }] });
   assert.deepEqual([touches(50, 90), touches(110, 60)], [false, true], "a point under it holds the page still");
+  let asked = 0;
+  send("touchstart", { cancelable: false, preventDefault: () => asked++, touches: [{ clientX: 119, clientY: 49 }] });
+  assert.equal(asked, 0, "but not while the page scrolls already");
 });
 
 test("Escape puts a held point back, and what cannot be grabbed is not moved", () => {

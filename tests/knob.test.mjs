@@ -75,6 +75,9 @@ test("a frequency turns by ratio, and stays within steps of its own", () => {
 test("the browser does not move the input itself, and many knobs share one style", () => {
   const { page, styles, bind, hand } = knob();
   assert.deepEqual([hand("mousedown", 0), hand("touchstart", 0)], [true, true]);
+  let asked = 0;
+  hand("touchstart", 0, { cancelable: false, preventDefault: () => asked++ });
+  assert.equal(asked, 0, "a touch while the page scrolls cannot be stopped");
   bind(new Input(page));
   assert.equal(styles.length, 1);
 });

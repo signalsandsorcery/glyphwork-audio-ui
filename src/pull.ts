@@ -53,6 +53,7 @@ export function pullUpright(input: HTMLInputElement, way: () => number, signal: 
     if (pulled) say("change");
   };
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const) input.addEventListener(type, release, { signal });
-  // Otherwise the browser moves the input itself, to where it was pressed.
-  for (const type of ["mousedown", "touchstart"]) input.addEventListener(type, (event) => event.preventDefault(), { passive: false, signal });
+  // Otherwise the browser moves the input itself, to where it was pressed. A touch that catches the page while it still
+  // scrolls cannot be stopped, and asking for it only fills the console.
+  for (const type of ["mousedown", "touchstart"]) input.addEventListener(type, (event) => { if (event.cancelable) event.preventDefault(); }, { passive: false, signal });
 }

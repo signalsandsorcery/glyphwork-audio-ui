@@ -296,7 +296,7 @@ export function bindCurve(host: HTMLElement, on: CurveHandlers, options: CurveOp
   };
   /** The browser asks before the first move whether the page may scroll: not with a point under the finger. */
   const touch = (event: TouchEvent): void => {
-    if (event.touches.length === 1 && near(spot(event.touches[0]), FINGER) !== null) event.preventDefault();
+    if (event.cancelable && event.touches.length === 1 && near(spot(event.touches[0]), FINGER) !== null) event.preventDefault();
   };
   const hover = (event: PointerEvent): void => {
     if (!hold && event.pointerType === "mouse") host.style.cursor = near(spot(event), MOUSE) === null ? "crosshair" : "grab";
