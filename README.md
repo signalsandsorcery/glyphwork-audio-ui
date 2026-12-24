@@ -2,14 +2,14 @@
 
 # Glyphwork
 
-**Generic audio UI helpers in TypeScript, and the first widgets: a slider and piano keys. Meters, knobs, waveforms and a piano roll are planned.**
+**Generic audio UI helpers in TypeScript, and the first widgets: a slider, a knob and piano keys. Meters, waveforms and a piano roll are planned.**
 
 Glyphwork is the component for the familiar controls and displays of an audio application. It is part of
 [Signals & Sorcery](https://signalsandsorcery.com/), a platform for creating and playing interactive music, and one of the open-source audio
 components its apps are built from. It works on its own in your application.
 
 **Status: Early TypeScript primitives.** [The source entry](src/index.ts) includes meter, transport, waveform
-and stem-control helpers and types, [a slider](src/slider.ts) and [piano keys](src/keyboard.ts). The sections below describe the widget design.
+and stem-control helpers and types, [a slider](src/slider.ts), [a knob](src/knob.ts) and [piano keys](src/keyboard.ts). The sections below describe the widget design.
 
 **Documentation:** [signalsandsorcery.com/components/glyphwork-audio-ui](https://signalsandsorcery.com/components/glyphwork-audio-ui/) · [all components](https://signalsandsorcery.com/components/) · [for agents](https://signalsandsorcery.com/#for-agents) · [llms.txt](https://signalsandsorcery.com/llms.txt)
 
@@ -24,14 +24,13 @@ and done carefully.
 
 **Today** it is TypeScript types and small functions with no dependencies: meter scaling, transport text, waveform peaks,
 and the state of stems and trigger pads. The first widget is a **slider**: the browser's own range input with its value and
-unit beside it, spoken by screen readers, which goes back to a first value on a double-click or a double-tap. The second is
-**piano keys** for a mouse, several fingers and the computer's keyboard, which light up when something else plays.
+unit beside it, spoken by screen readers, which goes back to a first value on a double-click or a double-tap. A **knob** is
+the same input drawn round: it turns by dragging up and down, finely with Shift. And there are **piano keys** for a mouse,
+several fingers and the computer's keyboard, which light up when something else plays.
 
 **Planned** are the widgets:
 
 - **Level meters**: peak and RMS, with peak hold and clip indicators, fed by data rather than by polling.
-- **Knobs**: drag, fine adjust, double-click to reset, keyboard and scroll support, with value
-  formatting from the parameter's own units.
 - **Faders and pan controls**: decibel tapers that match the mixer's law.
 - **Waveform views**: draw precomputed peaks at any zoom level, with selection and a play head.
 - **A piano roll**: notes on a grid, with selection, moving, resizing and velocity.
@@ -82,6 +81,23 @@ tempo.show(98); // from your application: onInput does not hear of it
 
 The look is yours: `--fill` on the input says how far it is filled, from 0% to 100%. For Undo there is `onEnd`: it comes once, when
 the hand lets go.
+
+`bindKnob` takes the same three things and gives the same back. Its look is in the style properties `--knob-size` (56px), `--knob-fill`,
+`--knob-track`, `--knob-body` and `--knob-mark`. For frequencies, both take a scale, on which every octave is as wide as the others:
+
+```ts
+import { bindKnob, ratioScale } from "@signalsandsorcery/glyphwork";
+
+// <input id="cutoff" type="range" min="20" max="20000" value="1000">
+bindKnob(document.querySelector("#cutoff"), document.querySelector("#cutoffText"), {
+  unit: "Hz",
+  home: 1000,
+  scale: ratioScale(20, 20000),
+  onInput: (value) => console.log("the filter opens to", value),
+});
+```
+
+With a scale the input itself goes from 0 to 1, so read the value from `onInput`. A scale of your own is `{ place(value), value(place) }`.
 
 Piano keys, in an empty `<div id="keys"></div>`:
 

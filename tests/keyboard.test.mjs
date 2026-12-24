@@ -101,6 +101,7 @@ test("letters play, a held one goes up as the key it went down as, and fields an
   letter("down", "KeyA");
   letter("down", "KeyA", { repeat: true });
   letter("down", "KeyX");
+  letter("down", "KeyA", { repeat: true });
   letter("up", "KeyA");
   letter("down", "KeyW");
   assert.deepEqual(take(), [[60, 100], [-60], [73, 100]]);
