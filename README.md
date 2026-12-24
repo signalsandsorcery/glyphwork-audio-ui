@@ -2,14 +2,15 @@
 
 # Glyphwork
 
-**Generic audio UI helpers in TypeScript, and the first widgets: a slider, a knob and piano keys. Meters, waveforms and a piano roll are planned.**
+**Generic audio UI helpers in TypeScript, and the first widgets: a slider, a knob, piano keys and a line view. Meters, waveforms and a piano roll are planned.**
 
 Glyphwork is the component for the familiar controls and displays of an audio application. It is part of
 [Signals & Sorcery](https://signalsandsorcery.com/), a platform for creating and playing interactive music, and one of the open-source audio
 components its apps are built from. It works on its own in your application.
 
 **Status: Early TypeScript primitives.** [The source entry](src/index.ts) includes meter, transport, waveform
-and stem-control helpers and types, [a slider](src/slider.ts), [a knob](src/knob.ts) and [piano keys](src/keyboard.ts). The sections below describe the widget design.
+and stem-control helpers and types, [a slider](src/slider.ts), [a knob](src/knob.ts),
+[piano keys](src/keyboard.ts) and [a line view](src/line.ts). The sections below describe the widget design.
 
 **Documentation:** [signalsandsorcery.com/components/glyphwork-audio-ui](https://signalsandsorcery.com/components/glyphwork-audio-ui/) · [all components](https://signalsandsorcery.com/components/) · [for agents](https://signalsandsorcery.com/#for-agents) · [llms.txt](https://signalsandsorcery.com/llms.txt)
 
@@ -26,7 +27,7 @@ and done carefully.
 and the state of stems and trigger pads. The first widget is a **slider**: the browser's own range input with its value and
 unit beside it, spoken by screen readers, which goes back to a first value on a double-click or a double-tap. A **knob** is
 the same input drawn round: it turns by dragging up and down, finely with Shift. And there are **piano keys** for a mouse,
-several fingers and the computer's keyboard, which light up when something else plays.
+several fingers and the computer's keyboard, which light up when something else plays, and a **line view** for a wave or a filter's curve.
 
 **Planned** are the widgets:
 
@@ -116,6 +117,23 @@ keys.show(64, true); // your application plays this one: it lights up
 They are 110 pixels high and as wide as the element. Where the white keys would be narrower than `--key-min`, 40 pixels, a strip above
 them moves along. The letters A to K play the white keys, W to U the black ones, and Z and X change the octave; `letters: false`
 turns that off. Every key goes up when the window loses the focus. Your own style for `b.black`, `b.down` and `b.lit` comes before theirs.
+
+A line view, in `<canvas id="curve" aria-label="The filter's curve" role="img" style="width: 320px; height: 120px"></canvas>`:
+
+```ts
+import { bindLine, ratioScale } from "@signalsandsorcery/glyphwork";
+
+const place = ratioScale(20, 20000).place;
+const curve = bindLine(document.querySelector("#curve"), {
+  low: -48,
+  high: 24,
+  zero: 0, // a base line
+  marks: [100, 1000, 10000].map(place), // thin upright lines
+});
+curve.show(new Float32Array(300)); // as often as you like: it draws once for each picture of the screen
+```
+
+Its colours are the style properties `--line` and `--line-grid`.
 
 ### In a page without a bundler
 
