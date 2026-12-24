@@ -10,8 +10,10 @@ export interface SliderOptions {
   home?: number;
   /** The value as text. Without it the number as it is. */
   format?: (value: number) => string;
-  /** The person chose this value. */
+  /** The person chose this value. While they drag it comes again and again. */
   onInput: (value: number) => void;
+  /** The hand has let go, and this is the value it left: one step for Undo. Each press of a key is one too. */
+  onEnd?: (value: number) => void;
 }
 
 export interface Slider {
@@ -27,7 +29,8 @@ const DOUBLE_MS = 350;
  * How far it is filled is the style property `--fill`, from 0% to 100%, for the track's background.
  */
 export function bindSlider(input: HTMLInputElement, output: HTMLElement, options: SliderOptions): Slider {
-  const { unit, home, format = String, onInput } = options;
+  const { unit, home, format = String, onInput, onEnd } = options;
+  let chosen = false; // since the last end
   const show = (value: number): void => {
     input.value = String(value);
     // The input keeps the value within its range and on its steps.
@@ -41,9 +44,18 @@ export function bindSlider(input: HTMLInputElement, output: HTMLElement, options
   };
   const choose = (value: number): void => {
     show(value);
+    chosen = true;
     onInput(Number(input.value));
   };
+  const end = (): void => {
+    if (!chosen) return;
+    chosen = false;
+    onEnd?.(Number(input.value));
+  };
   input.addEventListener("input", () => choose(Number(input.value)));
+  // The browser says "change" when the hand lets go, and not when the scrolling page took the finger away.
+  input.addEventListener("change", end);
+  input.addEventListener("pointercancel", end);
 
   if (home !== undefined) {
     // By pointers and not by "dblclick" or "click": a finger on a range input makes neither. A press that dragged is no press.
@@ -54,7 +66,9 @@ export function bindSlider(input: HTMLInputElement, output: HTMLElement, options
       const still = Math.abs(event.clientX - down) < 6;
       const again = still && event.timeStamp - last.at < DOUBLE_MS && Math.abs(event.clientX - last.x) < 24;
       last = again || !still ? { at: -Infinity, x: 0 } : { at: event.timeStamp, x: event.clientX };
-      if (again) choose(home);
+      if (!again) return;
+      choose(home);
+      end();
     });
   }
   show(Number(input.value));

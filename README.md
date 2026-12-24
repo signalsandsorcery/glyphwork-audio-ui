@@ -79,7 +79,22 @@ const tempo = bindSlider(document.querySelector("#tempo"), document.querySelecto
 tempo.show(98); // from your application: onInput does not hear of it
 ```
 
-The look is yours: `--fill` on the input says how far it is filled, from 0% to 100%.
+The look is yours: `--fill` on the input says how far it is filled, from 0% to 100%. For Undo there is `onEnd`: it comes once, when
+the hand lets go.
+
+### In a page without a bundler
+
+[`dist/glyphwork.js`](dist/glyphwork.js) is all of it as one plain script, with everything on the object `Glyphwork`:
+
+```html
+<script src="glyphwork.js"></script>
+<script>
+  const tempo = Glyphwork.bindSlider(document.querySelector("#tempo"), document.querySelector("#tempoText"), {
+    unit: "bpm",
+    onInput: (value) => console.log(value),
+  });
+</script>
+```
 
 Helpers and widgets take display data in and give editing intentions out. A piano roll won't change notes itself: it will say "move
 these notes by one beat", and your application (or an adapter over

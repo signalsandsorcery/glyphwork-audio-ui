@@ -15,3 +15,6 @@ target/
 .DS_Store
 .idea/
 .vscode/
+
+# Compiled for the tests
+build/
