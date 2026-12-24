@@ -2,14 +2,14 @@
 
 # Glyphwork
 
-**Generic audio UI helpers in TypeScript. Widgets (meters, knobs, faders, waveforms) are planned.**
+**Generic audio UI helpers in TypeScript, and the first widget: a slider. Meters, knobs, waveforms and a piano roll are planned.**
 
 Glyphwork is the component for the familiar controls and displays of an audio application. It is part of
 [Signals & Sorcery](https://signalsandsorcery.com/), a platform for creating and playing interactive music, and one of the open-source audio
 components its apps are built from. It works on its own in your application.
 
 **Status: Early TypeScript primitives.** [The source entry](src/index.ts) includes meter, transport, waveform
-and stem-control helpers and types. The sections below describe the widget design.
+and stem-control helpers and types, and [a slider](src/slider.ts). The sections below describe the widget design.
 
 **Documentation:** [signalsandsorcery.com/components/glyphwork-audio-ui](https://signalsandsorcery.com/components/glyphwork-audio-ui/) · [all components](https://signalsandsorcery.com/components/) · [for agents](https://signalsandsorcery.com/#for-agents) · [llms.txt](https://signalsandsorcery.com/llms.txt)
 
@@ -23,12 +23,13 @@ way, a fader with a sensible taper, a waveform that zooms smoothly. Glyphwork is
 and done carefully.
 
 **Today** it is TypeScript types and small functions with no dependencies: meter scaling, transport text, waveform peaks,
-and the state of stems and trigger pads.
+and the state of stems and trigger pads. The first widget is a **slider**: the browser's own range input with its value and
+unit beside it, spoken by screen readers, which goes back to a first value on a double-click or a double-tap.
 
 **Planned** are the widgets:
 
 - **Level meters**: peak and RMS, with peak hold and clip indicators, fed by data rather than by polling.
-- **Knobs and sliders**: drag, fine adjust, double-click to reset, keyboard and scroll support, with value
+- **Knobs**: drag, fine adjust, double-click to reset, keyboard and scroll support, with value
   formatting from the parameter's own units.
 - **Faders and pan controls**: decibel tapers that match the mixer's law.
 - **Waveform views**: draw precomputed peaks at any zoom level, with selection and a play head.
@@ -64,6 +65,21 @@ const drums = { muted: false, soloed: true };
 const bass = { muted: false, soloed: false };
 console.log(isStemAudiblyActive(bass, [drums, bass])); // false
 ```
+
+A slider, for `<label for="tempo">Tempo</label> <output id="tempoText" for="tempo"></output> <input id="tempo" type="range" min="30" max="300">`:
+
+```ts
+import { bindSlider } from "@signalsandsorcery/glyphwork";
+
+const tempo = bindSlider(document.querySelector("#tempo"), document.querySelector("#tempoText"), {
+  unit: "bpm",
+  home: 120, // where a double-click goes back to
+  onInput: (value) => console.log("the person chose", value),
+});
+tempo.show(98); // from your application: onInput does not hear of it
+```
+
+The look is yours: `--fill` on the input says how far it is filled, from 0% to 100%.
 
 Helpers and widgets take display data in and give editing intentions out. A piano roll won't change notes itself: it will say "move
 these notes by one beat", and your application (or an adapter over
