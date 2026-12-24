@@ -30,7 +30,8 @@ the same input drawn round: it turns by dragging up and down, finely with Shift.
 standing upright, and the **level meter** beside it shows average and peak, holds the highest peak for a moment and lights a lamp on
 overload. And there are **piano keys** for a mouse,
 several fingers and the computer's keyboard, which light up when something else plays, a **line view** for a wave or a filter's curve, and a
-**piano roll**: notes on a grid, drawn, moved and shaped with a mouse, fingers or the keyboard.
+**piano roll**: notes on a grid, drawn, moved and shaped with a mouse, fingers or the keyboard. A **curve lane** does the same for the points of
+a curve over time, for automation.
 
 **Planned** are the widgets:
 
@@ -187,6 +188,31 @@ show();
 
 Its colours are style properties of the element: `--roll-note`, `--roll-chosen`, `--roll-ground` and more, named in the source. Two fingers
 move and zoom, the wheel scrolls, with Ctrl it zooms the time and with Alt the keys. Arrows, Enter, Escape and Delete do all of it without a mouse.
+
+A lane for a curve over time, such as a filter that opens over two bars, in an empty `<div id="lane" style="height: 120px"></div>`. Like the
+piano roll it changes nothing itself:
+
+```ts
+import { bindCurve, ratioScale } from "@signalsandsorcery/glyphwork";
+
+let points = [{ id: 1, at: 0, value: 200 }, { id: 2, at: 3840, value: 8000 }]; // from left to right
+const show = () => lane.show({ points, trace: points.map(({ value }) => value), length: 7680, beat: 480, beats: 4 });
+const lane = bindCurve(document.querySelector("#lane"), {
+  add: (at, value) => { const id = Date.now(); points = [...points, { id, at, value }].sort((a, b) => a.at - b.at); show(); return id; },
+  grab: () => true,
+  move: (id, at, value) => { points = points.map((point) => (point.id === id ? { id, at, value } : point)); show(); },
+  drop: () => console.log("one step for Undo"),
+  cancel: () => console.log("back to where it was"),
+  remove: (id) => { points = points.filter((point) => point.id !== id); show(); },
+  select: (id) => lane.choose(id),
+}, { label: "Cutoff", scale: ratioScale(20, 20000), format: (value) => `${Math.round(value)} Hz` });
+lane.setGrid(240);
+show();
+```
+
+`trace` is what is drawn: the curve's values at even places from the beginning to the end, as many as you like. How one point leads to the
+next is your engine's own rule, so let it say them. A press puts a point in, two presses on it take it out, and `playhead(at, value)` shows
+what is heard. Its colours are `--curve-line`, `--curve-point`, `--curve-chosen`, `--curve-head`, `--curve-ground` and more.
 
 ### In a page without a bundler
 

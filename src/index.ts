@@ -124,3 +124,4 @@ export * from "./line.js";
 export * from "./piano-roll.js";
 export * from "./fader.js";
 export * from "./meter.js";
+export * from "./curve.js";
