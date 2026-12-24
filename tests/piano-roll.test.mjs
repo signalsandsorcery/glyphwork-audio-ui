@@ -25,7 +25,8 @@ test("a note is held by its end or its middle, and a short one keeps its middle"
   const long = { id: 1, start: 0, length: 100, key: 60, velocity: 1 };
   assert.deepEqual([5, 91, 99, 103, 110].map((x) => noteAt([long], view, x, 5, 8)?.end), [false, false, true, true, undefined]);
   const short = { ...long, length: 10 };
-  assert.deepEqual([3, 8].map((x) => noteAt([short], view, x, 5, 16).end), [false, true]);
+  assert.deepEqual([3, 8, 9.9, 12].map((x) => noteAt([short], view, x, 5, 16).end), [false, false, false, true], "too narrow for two grips: it moves, and its end is behind it");
+  assert.deepEqual([6, 13].map((x) => noteAt([{ ...long, length: 14 }], view, x, 5, 8).end), [false, true], "wide enough for a mouse");
   assert.equal(noteAt([long], view, 5, 15, 8), null, "another key");
 });
 

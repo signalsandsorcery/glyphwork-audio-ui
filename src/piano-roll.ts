@@ -105,8 +105,8 @@ export function noteAt(notes: readonly RollNote[], view: RollView, x: number, y:
     if (note.key !== key) continue;
     const from = (note.start - view.left) / view.ticks;
     const to = (note.start + note.length - view.left) / view.ticks;
-    // A short note keeps its middle: its end reaches out to the right.
-    const end = Math.max(from + (to - from) * 0.6, to - ends);
+    // A short note keeps its middle. One too narrow for two grips is moved wherever it is taken: its end is only the room behind it.
+    const end = to - from < ends * 1.5 ? to : Math.max(from + (to - from) * 0.6, to - ends);
     if (x >= from && x < to) return { note, end: x >= end };
     if (x >= to && x < to + ends * 0.6) near ??= { note, end: true };
   }
