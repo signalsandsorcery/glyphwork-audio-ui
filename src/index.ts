@@ -121,6 +121,7 @@ export * from "./keyboard.js";
 export * from "./scale.js";
 export * from "./knob.js";
 export * from "./line.js";
+export * from "./place.js";
 export * from "./piano-roll.js";
 export * from "./fader.js";
 export * from "./meter.js";
