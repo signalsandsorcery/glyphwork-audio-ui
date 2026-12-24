@@ -1,5 +1,5 @@
 /** A lane for one curve over time: points that a hand draws, moves and takes out, while something else plays along it. */
-import { placeName } from "./piano-roll.js";
+import { placeName } from "./place.js";
 import type { Scale } from "./scale.js";
 
 export interface CurvePoint {

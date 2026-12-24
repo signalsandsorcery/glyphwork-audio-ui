@@ -1,5 +1,6 @@
 // Compiles src/ to build/ for the tests, and joins it to dist/glyphwork.js: one plain script that puts everything on the object
-// `Glyphwork`, for pages without a bundler. `node scripts/build.mjs` needs TypeScript's `tsc`; TSC names another one.
+// `Glyphwork`, for pages without a bundler. dist/parts/ has each widget alone, with what it needs.
+// `node scripts/build.mjs` needs TypeScript's `tsc`; TSC names another one.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -12,8 +13,9 @@ const read = (path) => readFileSync(new URL(path, root), "utf8").replaceAll("\r\
 /** What the built file is made of. It carries this sum, so that a test sees when the sources are newer. */
 export const sources = () => createHash("sha256").update([...names.map((name) => `src/${name}`), "scripts/build.mjs"].map((path) => `${path}\n${read(path)}`).join("\n")).digest("hex");
 
-/** The compiled modules as one script. Each keeps its own names to itself. `code` gives a module's text by its name. */
-export function join(modules, code) {
+/** The compiled modules as one script. Each keeps its own names to itself. `code` gives a module's text by its name.
+ * With `give` the script is a part: it adds what those modules export to the `Glyphwork` that may be there already. */
+export function join(modules, code, give) {
   const done = [];
   const parts = [];
   const add = (name) => {
@@ -30,7 +32,9 @@ export function join(modules, code) {
     parts.push(`const ${name.replaceAll("-", "_")} = (() => {\n${body.trim()}\nreturn { ${[...all, ...own].join(", ")} };\n})();`);
   };
   for (const name of modules) add(name);
-  return `var Glyphwork = (() => {\n"use strict";\n${parts.join("\n")}\nreturn index;\n})();\n`;
+  const [start, end] = give ? ["Object.assign(Glyphwork || {}, ", ")"] : ["", ""];
+  const all = give ? `{ ${done.filter((name) => give.includes(name)).map((name) => `...${name.replaceAll("-", "_")}`).join(", ")} }` : "index";
+  return `var Glyphwork = ${start}(() => {\n"use strict";\n${parts.join("\n")}\nreturn ${all};\n})()${end};\n`;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -40,8 +44,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   // On Windows `tsc` is a script of the shell's.
   if (tsc.endsWith(".js")) execFileSync(process.execPath, [tsc, ...options], { stdio: "inherit" });
   else execFileSync(tsc, options, { stdio: "inherit", shell: process.platform === "win32" });
-  const text = join(names.map((name) => name.slice(0, -3)), (name) => read(`build/${name}.js`));
-  mkdirSync(new URL("dist/", root), { recursive: true });
+  const code = (name) => read(`build/${name}.js`);
   const { version } = JSON.parse(read("package.json"));
-  writeFileSync(new URL("dist/glyphwork.js", root), `/* Glyphwork ${version}, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources ${sources()} */\n${text}`);
+  const write = (file, text) => writeFileSync(new URL(`dist/${file}`, root), `/* Glyphwork ${version}, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources ${sources()} */\n${text}`);
+  rmSync(new URL("dist/parts/", root), { recursive: true, force: true });
+  mkdirSync(new URL("dist/parts/", root), { recursive: true });
+  write("glyphwork.js", join(names.map((name) => name.slice(0, -3)), code));
+  // A widget is a module of the index that binds something. The scales come with each: an application makes one and hands it over.
+  const open = [...code("index").matchAll(/^export \* from "\.\/(.+)\.js";$/gm)].map(([, name]) => name);
+  for (const name of open) if (/^export function bind/m.test(code(name))) write(`parts/${name}.js`, join(["scale", name], code, open));
 }

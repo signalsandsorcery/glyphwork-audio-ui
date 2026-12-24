@@ -250,6 +250,16 @@ change and not while it plays, so take them from a file of peaks if the recordin
 </script>
 ```
 
+If a page needs one or two widgets, take them from [`dist/parts`](dist/parts) instead: a file for each widget, with everything that
+widget needs. The files add up on the same object, in any order:
+
+```html
+<script src="parts/knob.js"></script>
+<script src="parts/meter.js"></script>
+```
+
+Take all parts of a page from the same commit, and don't edit them: `scripts/build.mjs` writes them from `src/`.
+
 Helpers and widgets take display data in and give editing intentions out. The piano roll doesn't change notes itself: it says "move
 these notes by one beat", and your application (or an adapter over
 [Grimoire](https://github.com/signalsandsorcery/grimoire-daw-engine)'s protocol) turns that into an edit.

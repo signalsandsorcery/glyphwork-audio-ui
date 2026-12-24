@@ -20,6 +20,6 @@ node --test tests/*.test.mjs
 
 This repository has no CI yet, so run them yourself before you push.
 
-`build.mjs` compiles to `build/`, which the tests read, and writes `dist/glyphwork.js`. Commit that file with your change: a test
-fails when it is older than the sources. It calls `tsc`, TypeScript's compiler; this repository does not install one, and `TSC=<path>`
-names another. The commands were run with TypeScript 5.9 and Node 22. The package is not on npm.
+`build.mjs` compiles to `build/`, which the tests read, and writes `dist/`: `glyphwork.js`, and each widget alone in `parts/`.
+Commit that folder with your change: a test fails when a file in it is older than the sources. It calls `tsc`, TypeScript's compiler;
+this repository does not install one, and `TSC=<path>` names another. The commands were run with TypeScript 5.9 and Node 22. The package is not on npm.
