@@ -382,7 +382,7 @@ test("Alt and an arrow move the cut nearest to the head, a tenth of a step, and 
   hand("up", 90); take();
   assert.deepEqual([key("ArrowUp", alt), key("ArrowLeft", { ...alt, ctrlKey: true })], [false, false], "the others are the page's");
   wave.divide([{ from: 0, name: "A" }]);
-  assert.equal(key("ArrowLeft", alt), false, "and so are these where no cut is");
+  assert.deepEqual([key("ArrowLeft", alt), take()], [true, []], "with no cut to move, the browser does not leave the page");
   const without = view({ mark: false });
   without.wave.divide(parts());
   assert.deepEqual([without.key("ArrowLeft", alt), without.host.attributes["aria-keyshortcuts"]], [false, undefined]);

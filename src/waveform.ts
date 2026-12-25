@@ -352,10 +352,11 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
   const nudge = (event: KeyboardEvent): void => {
     const way = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
     const cut = cutBy(nudged ?? head ?? 0);
-    if (!way || !cut || !on.cut || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (!way || !on.cut || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    // Also without a cut: a browser goes back a page with these keys.
     event.preventDefault();
     event.stopPropagation();
-    if (hold) return; // a hand has one already
+    if (!cut || hold) return; // a hand has one already
     const to = inside(cut.from + way * Math.max(1, Math.round(wave!.step / 10)));
     on.cut(parts.indexOf(cut), to);
     on.drop?.();
