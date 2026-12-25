@@ -255,9 +255,10 @@ wave.show({
 });
 ```
 
-A press goes to a place, a drag marks a stretch, and its edges can be moved. The arrows go along, with Shift they mark, and Escape takes
+A press goes to a place, a drag marks a stretch, and its edges can be moved. With Shift a press moves one end, and the hand goes on from there. The arrows go along, with Shift they mark, and Escape takes
 the stretch away. Your application holds the zoom: `look(from, to)` shows those frames. It is asked for `peaks` when the picture has to
-change and not while it plays, so take them from a file of peaks if the recording is long. Its colours are `--wave-line`, `--wave-head`,
+change and not while it plays, so take them from a file of peaks if the recording is long. With `channels: 2` it shows two waves, the
+first one on top, and asks `peaks(from, to, columns, channel)` for each. Its colours are `--wave-line`, `--wave-head`,
 `--wave-stretch`, `--wave-pointer`, and `--wave-played` if what has been heard has a colour of its own.
 
 It can also be divided into parts, such as the takes that a recording was put together from. Each may have a colour, a name and a wave of
@@ -273,6 +274,7 @@ best.show(recording); // as above; a part with a `wave` shows that one instead
 best.divide(parts);
 ```
 
+Alt and an arrow move the cut nearest to the play head by a tenth of `step`, and a screen reader hears where it is.
 Your application says what a cut may do: one that must stay between its neighbours is held there by `cut`.
 
 ### In a page without a bundler

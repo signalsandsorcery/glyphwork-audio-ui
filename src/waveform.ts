@@ -7,9 +7,12 @@ export interface Wave {
   step: number;
   /**
    * The lowest and the highest sample in each of `columns` equal parts between two frames: low, high, low, high. It is asked when the
-   * wave is shown and when the view or the size changes, not for each picture while it plays.
+   * wave is shown and when the view or the size changes, not for each picture while it plays. `channel` counts from 0; it is asked
+   * for one after the other, and what it gave for the one before is not looked at again.
    */
-  peaks(from: number, to: number, columns: number): ArrayLike<number>;
+  peaks(from: number, to: number, columns: number, channel: number): ArrayLike<number>;
+  /** How many channels it shows, the first one on top: 1. */
+  channels?: number;
   /** The sample value at the upper edge: 1. A quiet recording fills the height with its own loudest sample here. */
   top?: number;
 }
@@ -32,8 +35,8 @@ export interface Part {
 export interface WaveformHandlers {
   /** A press on a place, or an arrow key. */
   seek(frame: number): void;
-  /** The stretch that is marked now, while the hand still moves, or null for none. Without this handler nothing can be marked. */
-  stretch?(marked: Stretch | null): void;
+  /** The stretch that is marked now, while the hand still moves, or null for none, and the end of it that stays. Without this handler nothing can be marked. */
+  stretch?(marked: Stretch | null, stays?: number): void;
   /** The cut before part `n` is to be at `frame`, while the hand still moves. `n` is the number from when the hand came, also if your application has fewer parts by now. Without this handler no cut can be moved. */
   cut?(n: number, frame: number): void;
   /** The hand lets go: the stretch, or the cut, is what it is now. */
@@ -46,6 +49,8 @@ export interface WaveformOptions {
   label: string;
   /** A place in words, such as "0:12". A screen reader hears it, so it should not change with every frame. */
   format: (frame: number) => string;
+  /** The place of a cut that was moved with the keys, in words: `format`, if you do not say. A tenth of an arrow key's step should show. */
+  formatCut?: (frame: number) => string;
   /** Draws bars that are so many pixels wide, with half of it between them. Without it there is one for each dot of the screen. */
   bar?: number;
 }
@@ -55,7 +60,8 @@ export interface Waveform {
   show(wave: Wave | null): void;
   /** Shows the frames between these two, as large as the view. Your application holds the zoom. */
   look(from: number, to: number): void;
-  mark(stretch: Stretch | null): void;
+  /** Shows this stretch. With Shift a press moves one end of it, and the hand goes on from there. `stays` is the end, or without a stretch the place, that stays then. If you do not say, it is the end farther from the hand, or the play head. */
+  mark(stretch: Stretch | null, stays?: number): void;
   /** Shows these parts, the first one first. What lies before them is the wave as it is. */
   divide(parts: readonly Part[]): void;
   playhead(frame: number | null): void;
@@ -71,7 +77,7 @@ const COLOURS = { line: "#aab7c6", played: "", stretch: "#8db4ee", head: "#ffb76
  * `--wave-cut`, `--wave-pointer`, and `--wave-played` if what lies before the head has one of its own. The ground is the host's own background.
  */
 export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: WaveformOptions): Waveform {
-  const { label, format, bar = 0 } = options;
+  const { label, format, formatCut = format, bar = 0 } = options;
   const page = host.ownerDocument;
   const window = page.defaultView!;
   const canvas = page.createElement("canvas");
@@ -83,12 +89,16 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
   host.tabIndex = 0;
   host.setAttribute("role", "slider");
   host.setAttribute("aria-label", label);
+  if (on.cut) host.setAttribute("aria-keyshortcuts", "Alt+ArrowLeft Alt+ArrowRight");
   host.append(canvas);
 
   let wave: Wave | null = null;
   let view: Stretch = [0, 1];
   let marked: Stretch | null = null;
+  let stays: number | undefined;
   let parts: readonly Part[] = [];
+  /** Where the cut is that the keys move, until Alt is let go. */
+  let nudged: number | null = null;
   let head: number | null = null;
   let pointer: number | null = null; // where the mouse is, in pixels
 
@@ -113,8 +123,7 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
     return made;
   };
   function drawWave(of: Wave, pen: CanvasRenderingContext2D, colour: string, width: number, height: number, dense: number): void {
-    const { frames, peaks, top = 1 } = of;
-    const y = (sample: number): number => height / 2 - (Math.min(top, Math.max(-top, sample)) / top) * (height / 2 - dense);
+    const { frames, peaks, top = 1, channels = 1 } = of;
     pen.fillStyle = pen.strokeStyle = colour;
     const [from, to] = [Math.max(0, Math.floor(view[0])), Math.min(frames, Math.ceil(view[1]))];
     const [left, right] = [xOf(from, width), xOf(to, width)];
@@ -122,21 +131,32 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
     const each = bar ? wide + Math.max(1, Math.round(wide / 2)) : 1;
     const columns = Math.floor((right - left) / each);
     if (to <= from || columns < 1) return;
-    if (to - from < columns) {
-      // So close that each sample has more than a column: a line through them.
-      const samples = peaks.call(of, from, to, to - from);
-      pen.lineWidth = 1.5 * dense;
-      pen.lineJoin = "round";
-      pen.beginPath();
-      for (let n = 0; n < to - from; n += 1) pen.lineTo(xOf(from + n + 0.5, width), y(samples[2 * n]));
-      pen.stroke();
-      return;
-    }
-    const values = peaks.call(of, from, to, columns);
-    for (let n = 0; n < columns; n += 1) {
-      const [low, high] = [y(values[2 * n]), y(values[2 * n + 1])];
-      const tall = Math.max(wide, dense, low - high);
-      pen.fillRect(left + n * each, (low + high - tall) / 2, wide, tall);
+    const lane = height / channels;
+    for (let channel = 0; channel < channels; channel += 1) {
+      const y = (sample: number): number => lane * (channel + 0.5) - (Math.min(top, Math.max(-top, sample)) / top) * (lane / 2 - dense);
+      if (to - from < columns) {
+        // So close that each sample has more than a column: a line through them.
+        const samples = peaks.call(of, from, to, to - from, channel);
+        pen.lineWidth = 1.5 * dense;
+        pen.lineJoin = "round";
+        pen.beginPath();
+        for (let n = 0; n < to - from; n += 1) pen.lineTo(xOf(from + n + 0.5, width), y(samples[2 * n]));
+        pen.stroke();
+        // And a dot for each when there is room.
+        const apart = (right - left) / (to - from);
+        if (apart > 5 * dense) for (let n = 0; n < to - from; n += 1) {
+          pen.beginPath();
+          pen.arc(xOf(from + n + 0.5, width), y(samples[2 * n]), Math.min(apart / 5, 3 * dense), 0, 2 * Math.PI);
+          pen.fill();
+        }
+        continue;
+      }
+      const values = peaks.call(of, from, to, columns, channel);
+      for (let n = 0; n < columns; n += 1) {
+        const [low, high] = [y(values[2 * n]), y(values[2 * n + 1])];
+        const tall = Math.max(wide, dense, low - high);
+        pen.fillRect(left + n * each, (low + high - tall) / 2, wide, tall);
+      }
     }
   }
 
@@ -204,6 +224,15 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
       pen.roundRect(x(from) - 4 * thin, height / 2 - 13 * dense, 9 * thin, 26 * dense, 4 * dense);
       pen.fill();
     }
+    // The ends of the stretch have a grip, inside of it, if there is room for both.
+    const [grip, tall] = [8 * dense, Math.min(height, 36 * dense)];
+    const ends = marked && on.stretch ? marked.map((frame) => xOf(frame, width)) : [0, 0];
+    pen.fillStyle = colour("stretch");
+    if (ends[1] - ends[0] > 4 * grip) for (const left of [ends[0], ends[1] - grip]) {
+      pen.beginPath();
+      pen.roundRect(left, (height - tall) / 2, grip, tall, 3 * dense);
+      pen.fill();
+    }
     if (pointer !== null) {
       pen.fillStyle = colour("pointer");
       pen.fillRect(Math.round(pointer * dense), 0, thin, height);
@@ -221,7 +250,7 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
   const say = (name: string, value: string): void => { if (host.getAttribute(name) !== value) host.setAttribute(name, value); };
   const tell = (): void => {
     const name = parts.filter(({ from }) => from <= (head ?? 0)).at(-1)?.name;
-    const text = wave ? format(head ?? 0) + (name ? `, ${name}` : "") + (marked ? `, marked from ${format(marked[0])} to ${format(marked[1])}` : "") : "empty";
+    const text = wave ? format(head ?? 0) + (name ? `, ${name}` : "") + (marked ? `, marked from ${format(marked[0])} to ${format(marked[1])}` : "") + (nudged === null ? "" : `, cut at ${formatCut(nudged)}`) : "empty";
     if (host.getAttribute("aria-valuetext") === text) return;
     say("aria-valuetext", text);
     say("aria-valuemin", "0");
@@ -274,9 +303,13 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
     const edge = edgeAt(x, reachOf(event));
     const cut = edge < 0 ? cutAt(x, reachOf(event)) : -1;
     host.setPointerCapture(event.pointerId);
-    const from = edge < 0 ? inside(frameAt(x)) : marked![1 - edge];
+    const at = frameAt(x);
+    const far = marked ? marked[at - marked[0] < marked[1] - at ? 1 : 0] : head ?? 0;
+    const more = event.shiftKey && cut < 0 && Boolean(on.stretch); // the hand has moved already: from the end that stays to here
+    const from = edge >= 0 ? marked![1 - edge] : inside(more ? stays ?? far : at);
     const off = edge >= 0 ? marked![edge] - frameAt(x) : cut >= 0 ? parts[cut].from - frameAt(x) : 0;
-    hold = { finger: event.pointerId, x, from, off, edge: edge >= 0, cut, moved: false };
+    hold = { finger: event.pointerId, x, from, off, edge: edge >= 0, cut, moved: more };
+    if (more) on.stretch!(between(from, inside(at + off)), from);
   };
   const move = (event: PointerEvent): void => {
     const x = pixel(event);
@@ -290,7 +323,7 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
     hold.moved = true;
     const to = inside(frameAt(x) + hold.off);
     if (hold.cut >= 0) on.cut!(hold.cut, to);
-    else on.stretch!(between(hold.from, to));
+    else on.stretch!(between(hold.from, to), hold.from);
   };
   const up = (event: PointerEvent): void => {
     if (hold?.finger !== event.pointerId) return;
@@ -310,7 +343,27 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
 
   /** The end that stays while Shift and the arrows move the other one, and the stretch that they have made. */
   let anchor: { from: number; to: number } | null = null;
+  /** The cut that is nearest to a frame, or undefined. */
+  const cutBy = (frame: number): Part | undefined => {
+    const far = (part: Part): number => Math.abs(part.from - frame);
+    return parts.filter(({ from }) => from > 0).sort((a, b) => far(a) - far(b))[0];
+  };
+  /** Alt and an arrow: the cut nearest to the play head goes a tenth of a step. The same one stays taken until Alt is let go. */
+  const nudge = (event: KeyboardEvent): void => {
+    const way = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    const cut = cutBy(nudged ?? head ?? 0);
+    if (!way || !cut || !on.cut || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (hold) return; // a hand has one already
+    const to = inside(cut.from + way * Math.max(1, Math.round(wave!.step / 10)));
+    on.cut(parts.indexOf(cut), to);
+    on.drop?.();
+    nudged = cutBy(to)?.from ?? null; // where your application let it go
+    tell();
+  };
   const keydown = (event: KeyboardEvent): void => {
+    if (event.altKey && wave?.frames) return nudge(event);
     if (event.ctrlKey || event.metaKey || event.altKey || !wave?.frames) return;
     const { step } = wave;
     const by = { ArrowLeft: -step, ArrowRight: step, PageDown: -10 * step, PageUp: 10 * step }[event.key];
@@ -329,7 +382,7 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
     else if (event.shiftKey && on.stretch) {
       anchor ??= { from: inside(head ?? 0), to: inside(head ?? 0) };
       anchor.to = inside(end ?? anchor.to + by!);
-      on.stretch(anchor.from === anchor.to ? null : between(anchor.from, anchor.to));
+      on.stretch(anchor.from === anchor.to ? null : between(anchor.from, anchor.to), anchor.from);
       on.drop?.();
     } else {
       anchor = null;
@@ -338,8 +391,12 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
     event.preventDefault();
     event.stopPropagation();
   };
-  const keyup = (event: KeyboardEvent): void => { if (event.key === "Shift") anchor = null; };
-  const blur = (): void => { anchor = null; };
+  const keyup = (event: KeyboardEvent): void => {
+    if (event.key === "Shift") anchor = null;
+    if (event.key === "Alt") release();
+  };
+  const release = (): void => { nudged = null; tell(); };
+  const blur = (): void => { anchor = null; release(); };
 
   const listeners: [string, (event: never) => void][] = [
     ["pointerdown", down], ["pointermove", move], ["pointerup", up], ["pointercancel", up], ["lostpointercapture", up], ["pointerleave", leave],
@@ -351,7 +408,8 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
     show(next) {
       if (next !== wave) {
         view = [0, next?.frames || 1];
-        hold = anchor = null; // the hand was on the one before
+        hold = anchor = nudged = null; // the hand was on the one before
+        stays = undefined;
       }
       wave = next;
       drawn.key = "";
@@ -359,7 +417,7 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
       paint();
     },
     look(from, to) { if (to > from) view = [from, to]; paint(); },
-    mark(stretch) { marked = stretch; tell(); paint(); },
+    mark(stretch, end) { marked = stretch; stays = end; tell(); paint(); },
     divide(next) { parts = next; tell(); paint(); },
     playhead(frame) { head = frame; tell(); paint(); },
     remove() {

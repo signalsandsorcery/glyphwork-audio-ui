@@ -41,7 +41,7 @@ function view({ frames = 1000, peaks, top, dense = 1, colours = {}, mark = true,
       drop() { heard.push(["drop"]); before = stretch; }, cancel() { heard.push(["cancel"]); wave.mark(stretch = before); },
     });
   }
-  if (cuts) Object.assign(on, { cut(n, frame) { heard.push(["cut", n, frame]); }, drop() { heard.push(["drop"]); }, cancel() { heard.push(["cancel"]); } });
+  if (cuts) Object.assign(on, { cut(n, frame) { heard.push(["cut", n, frame]); cuts.call?.(null, n, frame); }, drop() { heard.push(["drop"]); }, cancel() { heard.push(["cancel"]); } });
   const wave = bindWaveform(host, on, { label: "Place", format: (frame) => `${Math.floor(frame / 100)} s`, ...options });
   const sound = { frames, step: 100, top, peaks(from, to, columns) { asked.push([from, to, columns]); return peaks?.(from, to, columns) ?? Array.from({ length: 2 * columns }, (_, n) => (n % 2 ? 0.5 : -0.5)); } };
   if (frames) wave.show(sound);
@@ -65,6 +65,40 @@ test("a column for each dot of the screen, from the lowest to the highest sample
   assert.deepEqual(made.asked, [[0, 1000, 400]]);
   assert.equal(bars(made).length, 400);
   assert.deepEqual(bars(made)[399], [399, 2, 1, 122.5]); // of 200 dots, and two of them free at each edge
+});
+
+test("single samples are dots on the line, once they are far enough apart", () => {
+  const made = view({ peaks: (from, to, columns) => Array.from({ length: 2 * columns }, () => 0) });
+  const dots = (from, to) => { made.wave.look(from, to); made.picture(); return made.canvases.at(-1).drawn.filter(([name]) => name === "arc").map(([, , ...at]) => at.slice(0, 3)); };
+  assert.deepEqual(dots(0, 40), [], "five dots of the screen for each");
+  assert.deepEqual(dots(10, 30).slice(0, 2), [[5, 50, 2], [15, 50, 2]]);
+  assert.equal(dots(10, 14)[0][2], 3, "and no larger than this");
+});
+
+test("two channels lie one below the other, each asked for by its number and with room of its own", () => {
+  const made = view({ dense: 2, frames: 400 });
+  const asked = [];
+  const shared = new Float32Array(800); // an application may give the same memory each time
+  const sound = { frames: 400, step: 1, channels: 2, peaks(from, to, columns, channel) {
+    asked.push([from, to, columns, channel]);
+    for (let n = 0; n < columns; n += 1) shared.set(channel ? [-1, 0] : [0, 1], 2 * n);
+    return shared.subarray(0, 2 * columns);
+  } };
+  made.wave.show(sound);
+  made.picture();
+  assert.deepEqual(asked, [[0, 400, 400, 0], [0, 400, 400, 1]]);
+  const all = bars(made); // on 200 dots of height
+  assert.deepEqual([all.length, all[0], all[400]], [800, [0, 2, 1, 48], [0, 150, 1, 48]]);
+  asked.length = 0;
+  made.wave.look(100, 200); // close: a line through the samples of each
+  made.picture();
+  assert.deepEqual(asked, [[100, 200, 100, 0], [100, 200, 100, 1]]);
+  const { drawn } = made.canvases.at(-1);
+  assert.equal(drawn.filter(([name]) => name === "stroke").length, 2);
+  assert.deepEqual(drawn.filter(([name]) => name === "lineTo").filter((_, n) => n % 100 === 0).map(([, , ...at]) => at), [[2, 50], [2, 198]]);
+  const one = view();
+  one.picture();
+  assert.equal(bars(one).length, 200, "without a word there is one");
 });
 
 test("a quiet recording fills the height, and silence is still a line", () => {
@@ -133,6 +167,58 @@ test("an edge is moved from where the hand took it, and may cross the other one"
   assert.equal(host.style.cursor, "ew-resize");
   hand("down", 103); hand("move", 123); hand("move", 23); hand("up", 23);
   assert.deepEqual(take(), [["stretch", 200, 600], ["stretch", 100, 200], ["drop"]]);
+});
+
+test("with Shift a press moves an end of the stretch, and the hand goes on from there", () => {
+  const made = view();
+  const shift = { shiftKey: true };
+  made.wave.mark([200, 700]);
+  made.hand("down", 60, shift); // 300, nearer to 200
+  assert.deepEqual(made.take(), [["stretch", 300, 700]], "before it moves");
+  made.hand("move", 62); made.hand("move", 180); made.hand("up", 180);
+  assert.deepEqual(made.take(), [["stretch", 310, 700], ["stretch", 700, 900], ["drop"]], "each pixel counts, and it may cross");
+  made.wave.mark([200, 700], 200); // the application says which end stays
+  made.hand("down", 60, shift); made.hand("up", 60);
+  assert.deepEqual(made.take(), [["stretch", 200, 300], ["drop"]], "and it is no press on a place");
+  made.wave.mark(null); made.wave.playhead(400);
+  made.hand("down", 120, shift); made.hand("cancel", 120);
+  assert.deepEqual(made.take(), [["stretch", 400, 600], ["cancel"]], "from the head");
+  made.wave.mark(null, 100);
+  made.hand("down", 120, shift); made.hand("up", 120);
+  assert.deepEqual(made.take()[0], ["stretch", 100, 600], "or from the place it was told");
+  const plain = view({ mark: false });
+  plain.hand("down", 60, shift); plain.hand("up", 60);
+  assert.deepEqual(plain.take(), [["seek", 300]], "nothing can be marked here");
+  const cut = view({ cuts: true });
+  cut.wave.divide(parts());
+  cut.take();
+  cut.hand("down", 80, shift);
+  assert.deepEqual(cut.take(), [], "a cut under the hand is a cut");
+});
+
+test("the end that stays is not the one of the recording before", () => {
+  const made = view();
+  const press = () => { made.hand("down", 120, { shiftKey: true }); made.hand("up", 120); return made.take()[0]; };
+  made.wave.playhead(400);
+  made.wave.mark(null, 100);
+  made.wave.show(made.sound);
+  assert.deepEqual(press(), ["stretch", 100, 600], "the same recording read again keeps it");
+  const next = view();
+  next.wave.playhead(400); next.wave.mark(null, 100); next.wave.show({ ...next.sound });
+  next.hand("down", 120, { shiftKey: true });
+  assert.deepEqual(next.take()[0], ["stretch", 400, 600], "another one begins at its head");
+});
+
+test("the end that stays is said with the stretch", () => {
+  const heard = [];
+  const host = view();
+  const made = bindWaveform(host.host, { seek() {}, stretch: (marked, stays) => heard.push(stays) }, { label: "Place", format: String });
+  made.show(host.sound);
+  made.playhead(300);
+  host.hand("down", 100); host.hand("move", 50); host.hand("up", 50);
+  host.key("ArrowRight", { shiftKey: true });
+  host.hand("down", 100, { shiftKey: true });
+  assert.deepEqual(heard, [500, 300, 300]);
 });
 
 test("a finger that scrolls the page has marked nothing, and an edge under it holds the page still", () => {
@@ -264,6 +350,55 @@ test("a cut is pulled from where the hand took it, with its number from then, an
   assert.deepEqual(take(), [["cut", 2, 600], ["cancel"]]);
   const touch = (x) => send("touchstart", { touches: [{ clientX: 10 + x }] });
   assert.deepEqual([touch(110), touch(95), touch(5)], [false, true, false], "a cut under a finger holds the page still");
+});
+
+test("Alt and an arrow move the cut nearest to the head, a tenth of a step, and the same one until Alt is let go", () => {
+  let now = parts();
+  // An application that lets no cut come nearer to the end than 750, and shows it at once.
+  const { wave, key, take, host, send, hand } = view({ mark: false, formatCut: (frame) => `${frame} frames`,
+    cuts: (n, frame) => { now = now.map((part, m) => (m === n ? { ...part, from: Math.min(frame, 750) } : part)); wave.divide(now); } });
+  const alt = { altKey: true };
+  wave.divide(now);
+  wave.playhead(500);
+  assert.equal(key("ArrowRight", alt), true);
+  assert.deepEqual(take(), [["cut", 1, 410], ["drop"]]);
+  assert.equal(host.attributes["aria-valuetext"], "5 s, B, cut at 410 frames");
+  wave.playhead(900); // it plays on, and the cut stays taken
+  key("ArrowLeft", alt);
+  assert.deepEqual(take(), [["cut", 1, 400], ["drop"]]);
+  send("keyup", { key: "Alt" });
+  assert.equal(host.attributes["aria-valuetext"], "9 s", "it is said only while it is moved");
+  key("ArrowLeft", alt);
+  assert.deepEqual(take(), [["cut", 2, 690], ["drop"]]);
+  for (let n = 0; n < 8; n += 1) key("ArrowRight", alt);
+  assert.deepEqual(take().at(-2), ["cut", 2, 760], "it goes on from where the application has it");
+  assert.equal(host.attributes["aria-valuetext"], "9 s, cut at 750 frames");
+  send("blur", {});
+  assert.equal(host.attributes["aria-valuetext"], "9 s", "Alt can be let go in another window");
+  assert.equal(host.attributes["aria-keyshortcuts"], "Alt+ArrowLeft Alt+ArrowRight");
+  hand("down", 80); hand("move", 90); take();
+  assert.equal(key("ArrowLeft", alt), true);
+  assert.deepEqual(take(), [], "not while a hand has one");
+  hand("up", 90); take();
+  assert.deepEqual([key("ArrowUp", alt), key("ArrowLeft", { ...alt, ctrlKey: true })], [false, false], "the others are the page's");
+  wave.divide([{ from: 0, name: "A" }]);
+  assert.equal(key("ArrowLeft", alt), false, "and so are these where no cut is");
+  const without = view({ mark: false });
+  without.wave.divide(parts());
+  assert.deepEqual([without.key("ArrowLeft", alt), without.host.attributes["aria-keyshortcuts"]], [false, undefined]);
+});
+
+test("the ends of a stretch have grips, where a hand can pull them and there is room", () => {
+  const grips = (made) => made.picture().filter(([name]) => name === "roundRect").map(([, colour, ...box]) => [colour, ...box]);
+  const made = view({ dense: 2, colours: { "--wave-stretch": "blue" } });
+  assert.deepEqual(grips(made), []);
+  made.wave.mark([200, 700]);
+  assert.deepEqual(grips(made), [["blue", 80, 64, 16, 72, 6], ["blue", 264, 64, 16, 72, 6]]);
+  made.wave.mark([200, 360]);
+  assert.deepEqual(grips(made), [], "they would lie on each other");
+  const still = view({ mark: false });
+  still.wave.mark([200, 700]);
+  assert.deepEqual(grips(still), []);
 });
 
 test("with no handler for it there is no cut to see or to pull", () => {
