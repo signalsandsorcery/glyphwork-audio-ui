@@ -2,15 +2,15 @@
 
 # Glyphwork
 
-**Generic audio UI helpers in TypeScript, and the first widgets: a slider, a knob, a fader, a pan control, a level meter, piano keys, a line view, a piano roll, a curve lane, a waveform view and a transport display.**
+**Generic audio UI helpers in TypeScript, and the first widgets: a slider, a knob, a fader, a pan control, a level meter, piano keys, a line view, a piano roll, a curve lane, a waveform view, a transport display and rows of steps.**
 
 Glyphwork is the component for the familiar controls and displays of an audio application. It is part of
 [Signals & Sorcery](https://signalsandsorcery.com/), a platform for creating and playing interactive music, and one of the open-source audio
 components its apps are built from. It works on its own in your application.
 
-**Status: [Ready to use](https://signalsandsorcery.com/components/#what-the-status-means).** Eleven widgets, nine of them at work in our [example apps](https://signalsandsorcery.com/examples/), which run in Chrome and in WebKit, Safari's engine. It is not on npm yet: take [one file](dist) from this repository. [The source entry](src/index.ts) includes meter, transport, waveform
+**Status: [Ready to use](https://signalsandsorcery.com/components/#what-the-status-means).** Twelve widgets, nine of them at work in our [example apps](https://signalsandsorcery.com/examples/), which run in Chrome and in WebKit, Safari's engine. It is not on npm yet: take [one file](dist) from this repository. [The source entry](src/index.ts) includes meter, transport, waveform
 and stem-control helpers and types, [a slider](src/slider.ts), [a knob](src/knob.ts), [a fader](src/fader.ts), [a pan control](src/pan.ts), [a level meter](src/meter.ts),
-[piano keys](src/keyboard.ts), [a line view](src/line.ts), [a piano roll](src/piano-roll.ts), [a curve lane](src/curve.ts), [a waveform view](src/waveform.ts) and [a transport display](src/transport.ts). The sections below describe the widget design.
+[piano keys](src/keyboard.ts), [a line view](src/line.ts), [a piano roll](src/piano-roll.ts), [a curve lane](src/curve.ts), [a waveform view](src/waveform.ts), [a transport display](src/transport.ts) and [rows of steps](src/steps.ts). The sections below describe the widget design.
 
 **Documentation:** [signalsandsorcery.com/components/glyphwork-audio-ui](https://signalsandsorcery.com/components/glyphwork-audio-ui/) · [all components](https://signalsandsorcery.com/components/) · [for agents](https://signalsandsorcery.com/#for-agents) · [llms.txt](https://signalsandsorcery.com/llms.txt)
 
@@ -32,7 +32,7 @@ overload. A **pan control** is a short bar that fills from its middle to the sid
 several fingers and the computer's keyboard, which light up when something else plays, a **line view** for a wave or a filter's curve, and a
 **piano roll**: notes on a grid, drawn, moved and shaped with a mouse, fingers or the keyboard. A **curve lane** does the same for the points of
 a curve over time, for automation. And there is a **waveform view**: a recording at any zoom, with a stretch that a hand marks and a play head. A **transport display** shows
-bar, beat and time in digits that stand still while they count.
+bar, beat and time in digits that stand still while they count. And **rows of steps** make a pattern, tapped or drawn with one stroke.
 
 The first target is web technology (TypeScript, for browser and Electron user interfaces). A Rust-native widget set may
 follow if Rust user interfaces ask for it.
@@ -147,6 +147,32 @@ place.show({ bar: 9, beat: 1, seconds: 16.2 }); // 9.1  0:16
 Call `show` for each picture of the screen: the page is touched only when a digit changes. Without `seconds` there is no time. A screen
 reader reads "bar 9, beat 1, 0:16" when asked and does not count along; for other words give it a `format`. Font, size and colour are your
 page's, and its two parts are `[data-part="place"]` and `[data-part="time"]`.
+
+Rows of steps, for a drum machine or a sequencer, in an empty `<div id="steps"></div>`:
+
+```ts
+import { bindSteps } from "@signalsandsorcery/glyphwork";
+
+const steps = bindSteps(document.querySelector("#steps"), {
+  rows: ["Kick", "Snare", "Hat"],
+  steps: 16,
+  beats: [0, 4, 8, 12],
+  levels: ["off", "soft", "loud"], // without them a step is on or off
+  onChange: (row, step, level) => console.log(row, step, level),
+  onStroke: (phase) => console.log(phase), // "start" and "end": what lies between is one Undo
+});
+steps.set(0, 0, 2); // from your application: onChange does not hear of it
+steps.light(4); // the step that plays; null puts the light out
+```
+
+A tap takes a step to its next level. A stroke gives every step it passes the level of its first one, and stays in its row; Escape puts
+back what it changed. A finger that goes sideways draws, and one that goes up or down scrolls the page, so a finger's step changes when it
+is lifted or moves sideways. The arrows, Home and End go from step to step, Space and Enter take the next level, a digit sets one, and Shift
+with an arrow draws. The steps draw a change at once, and `set` corrects it if your application decides otherwise. `shape` changes the number
+of steps and the beats.
+
+No step is narrower than `--steps-min` (24px): on a small screen sixteen steps take two lines. The look is in `--steps-height` (36px),
+`--steps-on`, `--steps-off`, `--steps-beat` and `--steps-light`. What plays a pattern in time is your engine's work, and not this widget's.
 
 Piano keys, in an empty `<div id="keys"></div>`:
 
