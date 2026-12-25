@@ -14,7 +14,7 @@ class Element extends EventTarget {
   getContext() {
     const canvas = this;
     canvas.drawn ??= [];
-    canvas.pen ??= new Proxy({}, {
+    canvas.pen ??= new Proxy({ measureText: (text) => ({ width: 8 * text.length }) }, {
       get: (at, name) => at[name] ?? ((...what) => canvas.drawn.push([name, at.fillStyle, ...what])),
       set: (at, name, value) => { at[name] = value; return true; },
     });
@@ -23,7 +23,7 @@ class Element extends EventTarget {
   getBoundingClientRect() { return { left: 10, top: 0 }; }
   setPointerCapture() {}
 }
-function view({ frames = 1000, peaks, top, dense = 1, colours = {}, mark = true, ...options } = {}) {
+function view({ frames = 1000, peaks, top, dense = 1, colours = {}, mark = true, cuts = false, ...options } = {}) {
   const made = { sizes: [], heard: [], asked: [], canvases: [] };
   const window = {
     devicePixelRatio: dense, getComputedStyle: () => ({ getPropertyValue: (name) => colours[name] ?? "" }), cancelAnimationFrame() {},
@@ -41,6 +41,7 @@ function view({ frames = 1000, peaks, top, dense = 1, colours = {}, mark = true,
       drop() { heard.push(["drop"]); before = stretch; }, cancel() { heard.push(["cancel"]); wave.mark(stretch = before); },
     });
   }
+  if (cuts) Object.assign(on, { cut(n, frame) { heard.push(["cut", n, frame]); }, drop() { heard.push(["drop"]); }, cancel() { heard.push(["cancel"]); } });
   const wave = bindWaveform(host, on, { label: "Place", format: (frame) => `${Math.floor(frame / 100)} s`, ...options });
   const sound = { frames, step: 100, top, peaks(from, to, columns) { asked.push([from, to, columns]); return peaks?.(from, to, columns) ?? Array.from({ length: 2 * columns }, (_, n) => (n % 2 ? 0.5 : -0.5)); } };
   if (frames) wave.show(sound);
@@ -191,6 +192,89 @@ test("a screen reader hears the place and the stretch in words, and not every fr
   assert.deepEqual(said, ["aria-valuetext", "aria-valuenow"]);
   wave.mark([100, 300]);
   assert.equal(host.attributes["aria-valuetext"], "1 s, marked from 1 s to 3 s");
+});
+
+/** Three parts of 1000 frames on 200 pixels: from 0, 400 and 700, the last one with no colour. */
+const parts = (wave) => [{ from: 0, colour: "blue", name: "A" }, { from: 400, colour: "red", name: "B", wave }, { from: 700 }];
+/** From where to where a picture was copied, and which colour that picture has. */
+const strips = (made) => {
+  made.picture();
+  return made.host.children[0].drawn.filter(([name]) => name === "drawImage").map(([, , from, left, , width]) => [from.drawn[0][1], left, width]);
+};
+
+test("each part has its own colour, and one without a colour is the wave as it is", () => {
+  const made = view({ colours: { "--wave-line": "grey", "--wave-played": "orange" } });
+  made.wave.divide(parts());
+  made.wave.playhead(800);
+  assert.deepEqual(strips(made), [["blue", 0, 80], ["red", 80, 60], ["orange", 140, 20], ["grey", 160, 40]]);
+  const grounds = made.host.children[0].drawn.filter(([name, , , , , height]) => name === "fillRect" && height === 100).slice(0, 2);
+  assert.deepEqual(grounds, [["fillRect", "blue", 0, 0, 80, 100], ["fillRect", "red", 80, 0, 60, 100]]);
+  made.wave.divide([{ from: 500, colour: "red" }]);
+  made.wave.playhead(null);
+  assert.deepEqual(strips(made), [["grey", 0, 100], ["red", 100, 100]], "before the first part is the wave as it is");
+  made.wave.look(400, 600);
+  assert.deepEqual(strips(made), [["grey", 0, 100], ["red", 100, 100]], "and they go with the view");
+  made.window.draw = null;
+  made.wave.divide([]);
+  assert.ok(made.window.draw, "seen at once");
+  assert.deepEqual(strips(made), [["grey", 0, 200]]);
+});
+
+test("a part can show another wave, which is read once", () => {
+  const asked = [];
+  const made = view();
+  const other = { frames: 1000, step: 100, peaks(from, to, columns) { asked.push([from, to, columns]); return new Array(2 * columns).fill(0); } };
+  for (const from of [400, 300]) {
+    const next = parts(other);
+    next[1].from = from;
+    made.wave.divide(next);
+    made.picture();
+  }
+  assert.deepEqual(asked, [[0, 1000, 200]]);
+  made.wave.look(0, 500); made.picture();
+  assert.deepEqual(asked.at(-1), [0, 500, 200]);
+});
+
+test("a part's name stands in its corner, if there is room, and is said with the place", () => {
+  const made = view({ dense: 1 });
+  made.wave.divide(parts());
+  const names = () => made.picture().filter(([name]) => name === "fillText").map(([, , ...what]) => what);
+  assert.deepEqual(names(), [["A", 7, 16], ["B", 87, 16]]);
+  made.wave.divide([{ from: 0, name: "A" }, { from: 900, name: "long" }]);
+  assert.deepEqual(names(), [["A", 7, 16]]);
+  made.wave.playhead(950);
+  assert.equal(made.host.attributes["aria-valuetext"], "9 s, long");
+});
+
+test("a cut is pulled from where the hand took it, with its number from then, and the beginning is no cut", () => {
+  const { wave, hand, take, host, send, key } = view({ mark: false, cuts: true });
+  wave.divide(parts());
+  hand("move", 83);
+  assert.equal(host.style.cursor, "ew-resize");
+  hand("down", 83); hand("move", 103);
+  assert.equal(host.style.cursor, "ew-resize", "also when the application holds the cut where it is");
+  wave.divide(parts().slice(2)); hand("move", 260); hand("up", 260);
+  assert.deepEqual(take(), [["cut", 1, 500], ["cut", 1, 1000], ["drop"]]);
+  wave.divide(parts());
+  hand("down", 2); hand("move", 60); hand("up", 60);
+  assert.deepEqual(take(), [["seek", 300]], "what is no cut cannot be pulled");
+  hand("down", 81); hand("up", 81);
+  assert.deepEqual(take(), [["seek", 405]], "a press is still a press");
+  hand("down", 140); hand("move", 120); key("Escape"); hand("up", 120);
+  assert.deepEqual(take(), [["cut", 2, 600], ["cancel"]]);
+  const touch = (x) => send("touchstart", { touches: [{ clientX: 10 + x }] });
+  assert.deepEqual([touch(110), touch(95), touch(5)], [false, true, false], "a cut under a finger holds the page still");
+});
+
+test("with no handler for it there is no cut to see or to pull", () => {
+  const seen = (made) => made.picture().filter(([name]) => name === "roundRect").length;
+  const [without, having] = [view({ mark: false }), view({ mark: false, cuts: true })];
+  for (const { wave } of [without, having]) wave.divide(parts());
+  assert.deepEqual([seen(without), seen(having)], [0, 2]);
+  without.hand("down", 80); without.hand("move", 100); without.hand("up", 100);
+  assert.deepEqual(without.take(), [["seek", 500]]);
+  having.wave.look(500, 1000);
+  assert.equal(seen(having), 1, "only what is in view");
 });
 
 test("without a handler for it nothing can be marked", () => {
