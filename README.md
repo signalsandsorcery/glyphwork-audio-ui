@@ -28,7 +28,7 @@ and the state of stems and trigger pads. The first widget is a **slider**: the b
 unit beside it, spoken by screen readers, which goes back to a first value on a double-click or a double-tap. A **knob** is
 the same input drawn round: it turns by dragging up and down, finely with Shift. A **fader** is it
 standing upright, and the **level meter** beside it shows average and peak, holds the highest peak for a moment and lights a lamp on
-overload. A **pan control** is a short bar that fills from its middle to the side, and catches there. And there are **piano keys** for a mouse,
+overload (`connectMeterStream` feeds it at display rate from push, pull, or `MessagePort` streams, coalescing bursty audio-thread updates). A **pan control** is a short bar that fills from its middle to the side, and catches there. And there are **piano keys** for a mouse,
 several fingers and the computer's keyboard, which light up when something else plays, a **line view** for a wave or a filter's curve, and a
 **piano roll**: notes on a grid, drawn, moved and shaped with a mouse, fingers or the keyboard. A **curve lane** does the same for the points of
 a curve over time, for automation. And there is a **waveform view**: a recording at any zoom, with a stretch that a hand marks and a play head. A **transport display** shows

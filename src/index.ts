@@ -128,5 +128,6 @@ export * from "./fader.js";
 export * from "./steps.js";
 export * from "./transport.js";
 export * from "./meter.js";
+export * from "./meter-bridge.js";
 export * from "./curve.js";
 export * from "./waveform.js";
