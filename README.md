@@ -15,7 +15,7 @@ and stem-control helpers and types, [a slider](src/slider.ts), [a knob](src/knob
 **Documentation:** [signalsandsorcery.com/components/glyphwork-audio-ui](https://signalsandsorcery.com/components/glyphwork-audio-ui/) · [all components](https://signalsandsorcery.com/components/) · [for agents](https://signalsandsorcery.com/#for-agents) · [llms.txt](https://signalsandsorcery.com/llms.txt)
 
 [Grimoire](https://github.com/signalsandsorcery/grimoire-daw-engine) is the GitHub entry point for the
-ecosystem. [Studio](https://github.com/signalsandsorcery/studio) is the desktop DAW.
+ecosystem. [Lab](https://github.com/signalsandsorcery/studio) is the desktop DAW.
 
 ## What it does
 
@@ -388,7 +388,7 @@ What Glyphwork deliberately doesn't do:
 
 Signals & Sorcery is a platform for creating and playing interactive music
 ([signalsandsorcery.com](https://signalsandsorcery.com)). An artist writes a song in the desktop app and exports one
-`.sasplay` file, and a listener chooses a path through it in the Minstrel player. The desktop app ships today as Studio
+`.sasplay` file, and a listener chooses a path through it in the Minstrel player. The desktop app ships on the web at [Web Lab](https://signalsandsorceryapi.com/lab/) and on desktop as Lab
 (Lab is its planned name) and exports linear audio. Interactive export and the player are in development.
 
 The apps are built from the open-source components below. Each one is useful on its own, and together they make a
