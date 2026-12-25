@@ -35,10 +35,11 @@ function steps(options = {}, wide = 320) {
   const heard = [];
   const made = bindSteps(element, { rows: ["Kick", "Snare"], steps: 8, onChange: (row, step, level) => heard.push([row, step, level]), onStroke: (phase) => heard.push(phase), ...options });
   const rows = () => element.children.filter((child) => child.attributes.role === "row");
-  const box = (row) => rows()[row].children[1];
+  const box = (row) => rows()[row].children.at(-1);
   const cell = (row, step) => box(row).children[step];
   const send = (type, what, target) => {
-    const event = new Event(type, { cancelable: true });
+    const event = new Event(type, { cancelable: true, bubbles: true });
+    event.stopPropagation = () => { event.kept = true; };
     for (const [name, value] of Object.entries({ target, ...what })) Object.defineProperty(event, name, { value });
     element.dispatchEvent(event);
     return event;
@@ -196,6 +197,68 @@ test("a hand that slips from one line of a row into the other goes on in the lin
   assert.deepEqual(take(), ["start", [0, 1, 1], [0, 2, 1], [0, 3, 1], "end"]);
 });
 
+test("a row breaks only where a beat begins, into lines of one length, with the most steps that fit", () => {
+  const across = (steps_, beats, wide, options) => steps({ steps: steps_, beats, ...options }, wide).box(0).across;
+  assert.equal(across(16, [0, 4, 8, 12], 320), 8);
+  assert.equal(across(12, [0, 4, 8], 240), 4, "6 would begin the second line inside a beat, 8 would leave a short one");
+  assert.equal(across(12, [0, 6], 240), 6);
+  assert.equal(across(12, [0, 4, 8], 288), 12);
+  assert.equal(across(10, [0, 4, 8], 200), 8, "no lines of one length: each begins on a beat");
+  assert.equal(across(7, [], 120), 5, "a number that cannot be shared");
+  const { made, box } = steps({ steps: 16, beats: [0, 4, 8, 12] }, 240);
+  assert.equal(box(0).across, 8);
+  made.shape({ steps: 12, beats: [0, 4, 8] });
+  assert.equal(box(0).across, 4);
+});
+
+test("a page's own buttons stand before the steps, and the arrows lead to them; what they do is the page's", () => {
+  const page = { createElement: () => assert.fail() };
+  const [shuffle, pad] = ["shuffle", "pad"].map((name) => new Element(page, name));
+  const { press, page: seen, cell, rows, element, take } = steps({ rows: [{ name: "Kick", head: [shuffle, pad] }, "Snare"] });
+  Object.assign(page, seen);
+  for (const one of [shuffle, pad]) one.focus = () => { seen.activeElement = one; };
+  assert.ok(rows()[0].contains(pad) && !rows()[1].contains(pad));
+  assert.deepEqual([shuffle.tabIndex, pad.tabIndex, cell(0, 0).tabIndex], [-1, -1, 0], "Tab finds one place");
+  press("ArrowLeft");
+  assert.equal(seen.activeElement, pad);
+  assert.deepEqual([pad.tabIndex, cell(0, 0).tabIndex], [0, -1]);
+  const space = press(" ");
+  assert.deepEqual([space.defaultPrevented, space.kept, take()], [false, undefined, []], "the button's own press");
+  press("ArrowLeft");
+  assert.equal(seen.activeElement, shuffle);
+  press("ArrowLeft"); // nothing there
+  press("ArrowDown"); // the row below has no buttons
+  assert.equal(seen.activeElement, cell(1, 0));
+  press("ArrowUp"); press("ArrowLeft"); press("ArrowRight", { shiftKey: true });
+  assert.equal(seen.activeElement, cell(0, 0));
+  assert.deepEqual(take(), [], "nothing to draw with");
+  const event = new Event("focusin"); // a mouse pressed it
+  Object.defineProperty(event, "target", { value: shuffle });
+  element.dispatchEvent(event);
+  press("ArrowRight");
+  assert.equal(seen.activeElement, pad);
+});
+
+test("a key that the steps use is not heard by the page too; every other one is", () => {
+  const { press, mouse, take } = steps({ levels: ["off", "soft", "loud"] });
+  // The page listens for itself: Space is Play there.
+  const heard = (key, more) => { const event = press(key, more); return !event.kept; };
+  assert.deepEqual([" ", "Enter", "1", "ArrowRight", "Home"].filter((key) => heard(key)), []);
+  assert.equal(take().filter(Array.isArray).length, 3);
+  assert.deepEqual(["3", "p", "Escape"].filter((key) => !heard(key)), []);
+  assert.equal(heard(" ", { ctrlKey: true }), true);
+  mouse("down", 0, 1);
+  assert.equal(heard("Escape"), false, "a stroke is put back, and no window of the page closes");
+});
+
+test("Space and the digits can be left to the page", () => {
+  const { press, take } = steps({ spaceAndDigits: false });
+  for (const key of [" ", "1", "0"]) { const event = press(key); assert.deepEqual([event.defaultPrevented, event.kept], [false, undefined]); }
+  assert.deepEqual(take(), []);
+  press("Enter"); press("ArrowRight", { shiftKey: true });
+  assert.deepEqual(take(), ["start", [0, 0, 1], "end", "start", [0, 1, 1], "end"]);
+});
+
 test("fewer steps keep the others until they come back, and the keyboard stays on a step", () => {
   const { made, box, levels, page, cell, take } = steps({ steps: 16, beats: [0] }, 640);
   made.set(0, 12, 1);
@@ -214,7 +277,7 @@ test("fewer steps keep the others until they come back, and the keyboard stays o
 test("taken away, it leaves nothing and hears nothing; a stroke under way ends", () => {
   const { element, made, mouse, press, take } = steps();
   mouse("down", 0, 0);
-  const target = element.children[1].children[1];
+  const target = element.children[1].children.at(-1);
   made.remove();
   assert.deepEqual([take(), element.children.length], [["start", [0, 0, 1], "end"], 0]);
   press(" ");
