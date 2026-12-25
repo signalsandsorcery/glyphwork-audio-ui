@@ -8,7 +8,7 @@ Glyphwork is the component for the familiar controls and displays of an audio ap
 [Signals & Sorcery](https://signalsandsorcery.com/), a platform for creating and playing interactive music, and one of the open-source audio
 components its apps are built from. It works on its own in your application.
 
-**Status: [Ready to use](https://signalsandsorcery.com/components/#what-the-status-means).** Twelve widgets, nine of them at work in our [example apps](https://signalsandsorcery.com/examples/), which run in Chrome and in WebKit, Safari's engine. It is not on npm yet: take [one file](dist) from this repository. [The source entry](src/index.ts) includes meter, transport, waveform
+**Status: [Ready to use](https://signalsandsorcery.com/components/#what-the-status-means).** Twelve widgets, ten of them at work in our [example apps](https://signalsandsorcery.com/examples/), which run in Chrome and in WebKit, Safari's engine. It is not on npm yet: take [one file](dist) from this repository. [The source entry](src/index.ts) includes meter, transport, waveform
 and stem-control helpers and types, [a slider](src/slider.ts), [a knob](src/knob.ts), [a fader](src/fader.ts), [a pan control](src/pan.ts), [a level meter](src/meter.ts),
 [piano keys](src/keyboard.ts), [a line view](src/line.ts), [a piano roll](src/piano-roll.ts), [a curve lane](src/curve.ts), [a waveform view](src/waveform.ts), [a transport display](src/transport.ts) and [rows of steps](src/steps.ts). The sections below describe the widget design.
 
@@ -149,6 +149,10 @@ reader reads "bar 9, beat 1, 0:16" when asked and does not count along; for othe
 page's, and its two parts are `[data-part="place"]` and `[data-part="time"]`.
 
 Rows of steps, for a drum machine or a sequencer, in an empty `<div id="steps"></div>`:
+
+![Eight rows of sixteen steps with two buttons before each, and a light on the step that plays](docs/images/steps.png)
+
+These are our [drum machine](https://signalsandsorcery.com/examples/drum-machine/)'s, in its own colours. The lamps over them are the page's.
 
 ```ts
 import { bindSteps } from "@signalsandsorcery/glyphwork";
