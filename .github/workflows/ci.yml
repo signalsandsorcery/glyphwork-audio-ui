@@ -1,0 +1,51 @@
+name: ci
+# A pull request runs once: pushes run on main only.
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check MIT license and zero external dependencies
+        shell: bash
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            if (pkg.license !== "MIT") throw new Error("Expected license MIT, got " + pkg.license);
+            for (const field of ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]) {
+              const keys = Object.keys(pkg[field] ?? {});
+              if (keys.length > 0) throw new Error("Unexpected " + field + ": " + keys.join(", "));
+            }
+            console.log("license=MIT, external dependencies=0");
+          '
+      - name: Build and verify dist matches sources
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/ts"
+          npm --prefix "$RUNNER_TEMP/ts" install --no-save --no-audit --no-fund typescript@5.8.3
+          TSC="$RUNNER_TEMP/ts/node_modules/.bin/tsc" node scripts/build.mjs
+          git diff --exit-code dist/
+          test -z "$(git ls-files --others --exclude-standard dist/)"
+      - name: Run tests
+        shell: bash
+        run: node --test tests/*.test.mjs
