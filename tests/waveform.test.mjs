@@ -169,6 +169,45 @@ test("an edge is moved from where the hand took it, and may cross the other one"
   assert.deepEqual(take(), [["stretch", 200, 600], ["stretch", 100, 200], ["drop"]]);
 });
 
+test("with Shift a press moves an end of the stretch, and the hand goes on from there", () => {
+  const made = view();
+  const shift = { shiftKey: true };
+  made.wave.mark([200, 700]);
+  made.hand("down", 60, shift); // 300, nearer to 200
+  assert.deepEqual(made.take(), [["stretch", 300, 700]], "before it moves");
+  made.hand("move", 62); made.hand("move", 180); made.hand("up", 180);
+  assert.deepEqual(made.take(), [["stretch", 310, 700], ["stretch", 700, 900], ["drop"]], "each pixel counts, and it may cross");
+  made.wave.mark([200, 700], 200); // the application says which end stays
+  made.hand("down", 60, shift); made.hand("up", 60);
+  assert.deepEqual(made.take(), [["stretch", 200, 300], ["drop"]], "and it is no press on a place");
+  made.wave.mark(null); made.wave.playhead(400);
+  made.hand("down", 120, shift); made.hand("cancel", 120);
+  assert.deepEqual(made.take(), [["stretch", 400, 600], ["cancel"]], "from the head");
+  made.wave.mark(null, 100);
+  made.hand("down", 120, shift); made.hand("up", 120);
+  assert.deepEqual(made.take()[0], ["stretch", 100, 600], "or from the place it was told");
+  const plain = view({ mark: false });
+  plain.hand("down", 60, shift); plain.hand("up", 60);
+  assert.deepEqual(plain.take(), [["seek", 300]], "nothing can be marked here");
+  const cut = view({ cuts: true });
+  cut.wave.divide(parts());
+  cut.take();
+  cut.hand("down", 80, shift);
+  assert.deepEqual(cut.take(), [], "a cut under the hand is a cut");
+});
+
+test("the end that stays is said with the stretch", () => {
+  const heard = [];
+  const host = view();
+  const made = bindWaveform(host.host, { seek() {}, stretch: (marked, stays) => heard.push(stays) }, { label: "Place", format: String });
+  made.show(host.sound);
+  made.playhead(300);
+  host.hand("down", 100); host.hand("move", 50); host.hand("up", 50);
+  host.key("ArrowRight", { shiftKey: true });
+  host.hand("down", 100, { shiftKey: true });
+  assert.deepEqual(heard, [500, 300, 300]);
+});
+
 test("a finger that scrolls the page has marked nothing, and an edge under it holds the page still", () => {
   const { wave, hand, send, take } = view();
   const finger = { pointerType: "touch" };

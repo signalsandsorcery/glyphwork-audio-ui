@@ -35,8 +35,8 @@ export interface Part {
 export interface WaveformHandlers {
   /** A press on a place, or an arrow key. */
   seek(frame: number): void;
-  /** The stretch that is marked now, while the hand still moves, or null for none. Without this handler nothing can be marked. */
-  stretch?(marked: Stretch | null): void;
+  /** The stretch that is marked now, while the hand still moves, or null for none, and the end of it that stays. Without this handler nothing can be marked. */
+  stretch?(marked: Stretch | null, stays?: number): void;
   /** The cut before part `n` is to be at `frame`, while the hand still moves. `n` is the number from when the hand came, also if your application has fewer parts by now. Without this handler no cut can be moved. */
   cut?(n: number, frame: number): void;
   /** The hand lets go: the stretch, or the cut, is what it is now. */
@@ -60,7 +60,8 @@ export interface Waveform {
   show(wave: Wave | null): void;
   /** Shows the frames between these two, as large as the view. Your application holds the zoom. */
   look(from: number, to: number): void;
-  mark(stretch: Stretch | null): void;
+  /** Shows this stretch. With Shift a press moves one end of it, and the hand goes on from there. `stays` is the end, or without a stretch the place, that stays then. If you do not say, it is the end farther from the hand, or the play head. */
+  mark(stretch: Stretch | null, stays?: number): void;
   /** Shows these parts, the first one first. What lies before them is the wave as it is. */
   divide(parts: readonly Part[]): void;
   playhead(frame: number | null): void;
@@ -94,6 +95,7 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
   let wave: Wave | null = null;
   let view: Stretch = [0, 1];
   let marked: Stretch | null = null;
+  let stays: number | undefined;
   let parts: readonly Part[] = [];
   /** Where the cut is that the keys move, until Alt is let go. */
   let nudged: number | null = null;
@@ -301,9 +303,13 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
     const edge = edgeAt(x, reachOf(event));
     const cut = edge < 0 ? cutAt(x, reachOf(event)) : -1;
     host.setPointerCapture(event.pointerId);
-    const from = edge < 0 ? inside(frameAt(x)) : marked![1 - edge];
+    const at = frameAt(x);
+    const far = marked ? marked[at - marked[0] < marked[1] - at ? 1 : 0] : head ?? 0;
+    const more = event.shiftKey && cut < 0 && Boolean(on.stretch); // the hand has moved already: from the end that stays to here
+    const from = edge >= 0 ? marked![1 - edge] : inside(more ? stays ?? far : at);
     const off = edge >= 0 ? marked![edge] - frameAt(x) : cut >= 0 ? parts[cut].from - frameAt(x) : 0;
-    hold = { finger: event.pointerId, x, from, off, edge: edge >= 0, cut, moved: false };
+    hold = { finger: event.pointerId, x, from, off, edge: edge >= 0, cut, moved: more };
+    if (more) on.stretch!(between(from, inside(at + off)), from);
   };
   const move = (event: PointerEvent): void => {
     const x = pixel(event);
@@ -317,7 +323,7 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
     hold.moved = true;
     const to = inside(frameAt(x) + hold.off);
     if (hold.cut >= 0) on.cut!(hold.cut, to);
-    else on.stretch!(between(hold.from, to));
+    else on.stretch!(between(hold.from, to), hold.from);
   };
   const up = (event: PointerEvent): void => {
     if (hold?.finger !== event.pointerId) return;
@@ -376,7 +382,7 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
     else if (event.shiftKey && on.stretch) {
       anchor ??= { from: inside(head ?? 0), to: inside(head ?? 0) };
       anchor.to = inside(end ?? anchor.to + by!);
-      on.stretch(anchor.from === anchor.to ? null : between(anchor.from, anchor.to));
+      on.stretch(anchor.from === anchor.to ? null : between(anchor.from, anchor.to), anchor.from);
       on.drop?.();
     } else {
       anchor = null;
@@ -410,7 +416,7 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
       paint();
     },
     look(from, to) { if (to > from) view = [from, to]; paint(); },
-    mark(stretch) { marked = stretch; tell(); paint(); },
+    mark(stretch, end) { marked = stretch; stays = end; tell(); paint(); },
     divide(next) { parts = next; tell(); paint(); },
     playhead(frame) { head = frame; tell(); paint(); },
     remove() {

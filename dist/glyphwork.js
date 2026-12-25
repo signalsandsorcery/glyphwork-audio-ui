@@ -1,4 +1,4 @@
-/* Glyphwork 0.1.0, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources 295aa01268bc94a2e32e98bad3c00f7452407003b01b3ec9e62b1d87e97a6147 */
+/* Glyphwork 0.1.0, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources 249eaf3cd84a1fd396daf3bef98f24dd09aba25edf6d200c7be5ea51246a2115 */
 var Glyphwork = (() => {
 "use strict";
 const place = (() => {
@@ -1930,6 +1930,7 @@ function bindWaveform(host, on, options) {
     let wave = null;
     let view = [0, 1];
     let marked = null;
+    let stays;
     let parts = [];
     /** Where the cut is that the keys move, until Alt is let go. */
     let nudged = null;
@@ -2138,9 +2139,14 @@ function bindWaveform(host, on, options) {
         const edge = edgeAt(x, reachOf(event));
         const cut = edge < 0 ? cutAt(x, reachOf(event)) : -1;
         host.setPointerCapture(event.pointerId);
-        const from = edge < 0 ? inside(frameAt(x)) : marked[1 - edge];
+        const at = frameAt(x);
+        const far = marked ? marked[at - marked[0] < marked[1] - at ? 1 : 0] : head ?? 0;
+        const more = event.shiftKey && cut < 0 && Boolean(on.stretch); // the hand has moved already: from the end that stays to here
+        const from = edge >= 0 ? marked[1 - edge] : inside(more ? stays ?? far : at);
         const off = edge >= 0 ? marked[edge] - frameAt(x) : cut >= 0 ? parts[cut].from - frameAt(x) : 0;
-        hold = { finger: event.pointerId, x, from, off, edge: edge >= 0, cut, moved: false };
+        hold = { finger: event.pointerId, x, from, off, edge: edge >= 0, cut, moved: more };
+        if (more)
+            on.stretch(between(from, inside(at + off)), from);
     };
     const move = (event) => {
         const x = pixel(event);
@@ -2158,7 +2164,7 @@ function bindWaveform(host, on, options) {
         if (hold.cut >= 0)
             on.cut(hold.cut, to);
         else
-            on.stretch(between(hold.from, to));
+            on.stretch(between(hold.from, to), hold.from);
     };
     const up = (event) => {
         if (hold?.finger !== event.pointerId)
@@ -2232,7 +2238,7 @@ function bindWaveform(host, on, options) {
         else if (event.shiftKey && on.stretch) {
             anchor ?? (anchor = { from: inside(head ?? 0), to: inside(head ?? 0) });
             anchor.to = inside(end ?? anchor.to + by);
-            on.stretch(anchor.from === anchor.to ? null : between(anchor.from, anchor.to));
+            on.stretch(anchor.from === anchor.to ? null : between(anchor.from, anchor.to), anchor.from);
             on.drop?.();
         }
         else {
@@ -2269,7 +2275,7 @@ function bindWaveform(host, on, options) {
         },
         look(from, to) { if (to > from)
             view = [from, to]; paint(); },
-        mark(stretch) { marked = stretch; tell(); paint(); },
+        mark(stretch, end) { marked = stretch; stays = end; tell(); paint(); },
         divide(next) { parts = next; tell(); paint(); },
         playhead(frame) { head = frame; tell(); paint(); },
         remove() {
