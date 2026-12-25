@@ -1,4 +1,4 @@
-/* Glyphwork 0.1.0, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources ec81a183ee766759cb84cacd64c77442d13b541e132f1b58a7a057048ad0e948 */
+/* Glyphwork 0.1.0, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources 3122ae8cb72ea66aa9fce34c9c55ef7448c4f6d36690b0cb8cdc9a7610cebee1 */
 var Glyphwork = (() => {
 "use strict";
 const place = (() => {
@@ -2058,6 +2058,16 @@ function bindWaveform(host, on, options) {
                 // Something that a thumb can find.
                 pen.beginPath();
                 pen.roundRect(x(from) - 4 * thin, height / 2 - 13 * dense, 9 * thin, 26 * dense, 4 * dense);
+                pen.fill();
+            }
+        // The ends of the stretch have a grip, inside of it, if there is room for both.
+        const [grip, tall] = [8 * dense, Math.min(height, 36 * dense)];
+        const ends = marked && on.stretch ? marked.map((frame) => xOf(frame, width)) : [0, 0];
+        pen.fillStyle = colour("stretch");
+        if (ends[1] - ends[0] > 4 * grip)
+            for (const left of [ends[0], ends[1] - grip]) {
+                pen.beginPath();
+                pen.roundRect(left, (height - tall) / 2, grip, tall, 3 * dense);
                 pen.fill();
             }
         if (pointer !== null) {

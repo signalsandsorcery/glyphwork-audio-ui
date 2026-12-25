@@ -302,6 +302,19 @@ test("Alt and an arrow move the cut nearest to the head, a tenth of a step, and 
   assert.deepEqual([without.key("ArrowLeft", alt), without.host.attributes["aria-keyshortcuts"]], [false, undefined]);
 });
 
+test("the ends of a stretch have grips, where a hand can pull them and there is room", () => {
+  const grips = (made) => made.picture().filter(([name]) => name === "roundRect").map(([, colour, ...box]) => [colour, ...box]);
+  const made = view({ dense: 2, colours: { "--wave-stretch": "blue" } });
+  assert.deepEqual(grips(made), []);
+  made.wave.mark([200, 700]);
+  assert.deepEqual(grips(made), [["blue", 80, 64, 16, 72, 6], ["blue", 264, 64, 16, 72, 6]]);
+  made.wave.mark([200, 360]);
+  assert.deepEqual(grips(made), [], "they would lie on each other");
+  const still = view({ mark: false });
+  still.wave.mark([200, 700]);
+  assert.deepEqual(grips(still), []);
+});
+
 test("with no handler for it there is no cut to see or to pull", () => {
   const seen = (made) => made.picture().filter(([name]) => name === "roundRect").length;
   const [without, having] = [view({ mark: false }), view({ mark: false, cuts: true })];

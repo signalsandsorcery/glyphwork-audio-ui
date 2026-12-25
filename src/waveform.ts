@@ -209,6 +209,15 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
       pen.roundRect(x(from) - 4 * thin, height / 2 - 13 * dense, 9 * thin, 26 * dense, 4 * dense);
       pen.fill();
     }
+    // The ends of the stretch have a grip, inside of it, if there is room for both.
+    const [grip, tall] = [8 * dense, Math.min(height, 36 * dense)];
+    const ends = marked && on.stretch ? marked.map((frame) => xOf(frame, width)) : [0, 0];
+    pen.fillStyle = colour("stretch");
+    if (ends[1] - ends[0] > 4 * grip) for (const left of [ends[0], ends[1] - grip]) {
+      pen.beginPath();
+      pen.roundRect(left, (height - tall) / 2, grip, tall, 3 * dense);
+      pen.fill();
+    }
     if (pointer !== null) {
       pen.fillStyle = colour("pointer");
       pen.fillRect(Math.round(pointer * dense), 0, thin, height);
