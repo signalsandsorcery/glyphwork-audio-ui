@@ -7,9 +7,12 @@ export interface Wave {
   step: number;
   /**
    * The lowest and the highest sample in each of `columns` equal parts between two frames: low, high, low, high. It is asked when the
-   * wave is shown and when the view or the size changes, not for each picture while it plays.
+   * wave is shown and when the view or the size changes, not for each picture while it plays. `channel` counts from 0; it is asked
+   * for one after the other, and what it gave for the one before is not looked at again.
    */
-  peaks(from: number, to: number, columns: number): ArrayLike<number>;
+  peaks(from: number, to: number, columns: number, channel: number): ArrayLike<number>;
+  /** How many channels it shows, the first one on top: 1. */
+  channels?: number;
   /** The sample value at the upper edge: 1. A quiet recording fills the height with its own loudest sample here. */
   top?: number;
 }
@@ -118,8 +121,7 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
     return made;
   };
   function drawWave(of: Wave, pen: CanvasRenderingContext2D, colour: string, width: number, height: number, dense: number): void {
-    const { frames, peaks, top = 1 } = of;
-    const y = (sample: number): number => height / 2 - (Math.min(top, Math.max(-top, sample)) / top) * (height / 2 - dense);
+    const { frames, peaks, top = 1, channels = 1 } = of;
     pen.fillStyle = pen.strokeStyle = colour;
     const [from, to] = [Math.max(0, Math.floor(view[0])), Math.min(frames, Math.ceil(view[1]))];
     const [left, right] = [xOf(from, width), xOf(to, width)];
@@ -127,21 +129,25 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
     const each = bar ? wide + Math.max(1, Math.round(wide / 2)) : 1;
     const columns = Math.floor((right - left) / each);
     if (to <= from || columns < 1) return;
-    if (to - from < columns) {
-      // So close that each sample has more than a column: a line through them.
-      const samples = peaks.call(of, from, to, to - from);
-      pen.lineWidth = 1.5 * dense;
-      pen.lineJoin = "round";
-      pen.beginPath();
-      for (let n = 0; n < to - from; n += 1) pen.lineTo(xOf(from + n + 0.5, width), y(samples[2 * n]));
-      pen.stroke();
-      return;
-    }
-    const values = peaks.call(of, from, to, columns);
-    for (let n = 0; n < columns; n += 1) {
-      const [low, high] = [y(values[2 * n]), y(values[2 * n + 1])];
-      const tall = Math.max(wide, dense, low - high);
-      pen.fillRect(left + n * each, (low + high - tall) / 2, wide, tall);
+    const lane = height / channels;
+    for (let channel = 0; channel < channels; channel += 1) {
+      const y = (sample: number): number => lane * (channel + 0.5) - (Math.min(top, Math.max(-top, sample)) / top) * (lane / 2 - dense);
+      if (to - from < columns) {
+        // So close that each sample has more than a column: a line through them.
+        const samples = peaks.call(of, from, to, to - from, channel);
+        pen.lineWidth = 1.5 * dense;
+        pen.lineJoin = "round";
+        pen.beginPath();
+        for (let n = 0; n < to - from; n += 1) pen.lineTo(xOf(from + n + 0.5, width), y(samples[2 * n]));
+        pen.stroke();
+        continue;
+      }
+      const values = peaks.call(of, from, to, columns, channel);
+      for (let n = 0; n < columns; n += 1) {
+        const [low, high] = [y(values[2 * n]), y(values[2 * n + 1])];
+        const tall = Math.max(wide, dense, low - high);
+        pen.fillRect(left + n * each, (low + high - tall) / 2, wide, tall);
+      }
     }
   }
 
@@ -372,7 +378,7 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
     event.preventDefault();
     event.stopPropagation();
   };
-  const keyup = (event: KeyboardEvent): void => { 
+  const keyup = (event: KeyboardEvent): void => {
     if (event.key === "Shift") anchor = null;
     if (event.key === "Alt") release();
   };

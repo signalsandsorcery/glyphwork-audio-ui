@@ -257,7 +257,8 @@ wave.show({
 
 A press goes to a place, a drag marks a stretch, and its edges can be moved. The arrows go along, with Shift they mark, and Escape takes
 the stretch away. Your application holds the zoom: `look(from, to)` shows those frames. It is asked for `peaks` when the picture has to
-change and not while it plays, so take them from a file of peaks if the recording is long. Its colours are `--wave-line`, `--wave-head`,
+change and not while it plays, so take them from a file of peaks if the recording is long. With `channels: 2` it shows two waves, the
+first one on top, and asks `peaks(from, to, columns, channel)` for each. Its colours are `--wave-line`, `--wave-head`,
 `--wave-stretch`, `--wave-pointer`, and `--wave-played` if what has been heard has a colour of its own.
 
 It can also be divided into parts, such as the takes that a recording was put together from. Each may have a colour, a name and a wave of

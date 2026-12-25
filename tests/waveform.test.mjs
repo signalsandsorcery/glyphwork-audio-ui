@@ -67,6 +67,32 @@ test("a column for each dot of the screen, from the lowest to the highest sample
   assert.deepEqual(bars(made)[399], [399, 2, 1, 122.5]); // of 200 dots, and two of them free at each edge
 });
 
+test("two channels lie one below the other, each asked for by its number and with room of its own", () => {
+  const made = view({ dense: 2, frames: 400 });
+  const asked = [];
+  const shared = new Float32Array(800); // an application may give the same memory each time
+  const sound = { frames: 400, step: 1, channels: 2, peaks(from, to, columns, channel) {
+    asked.push([from, to, columns, channel]);
+    for (let n = 0; n < columns; n += 1) shared.set(channel ? [-1, 0] : [0, 1], 2 * n);
+    return shared.subarray(0, 2 * columns);
+  } };
+  made.wave.show(sound);
+  made.picture();
+  assert.deepEqual(asked, [[0, 400, 400, 0], [0, 400, 400, 1]]);
+  const all = bars(made); // on 200 dots of height
+  assert.deepEqual([all.length, all[0], all[400]], [800, [0, 2, 1, 48], [0, 150, 1, 48]]);
+  asked.length = 0;
+  made.wave.look(100, 200); // close: a line through the samples of each
+  made.picture();
+  assert.deepEqual(asked, [[100, 200, 100, 0], [100, 200, 100, 1]]);
+  const { drawn } = made.canvases.at(-1);
+  assert.equal(drawn.filter(([name]) => name === "stroke").length, 2);
+  assert.deepEqual(drawn.filter(([name]) => name === "lineTo").filter((_, n) => n % 100 === 0).map(([, , ...at]) => at), [[2, 50], [2, 198]]);
+  const one = view();
+  one.picture();
+  assert.equal(bars(one).length, 200, "without a word there is one");
+});
+
 test("a quiet recording fills the height, and silence is still a line", () => {
   const made = view({ top: 0.1, peaks: (from, to, columns) => Array.from({ length: columns }, (_, n) => (n ? [0, 0] : [-0.1, 0.1])).flat() });
   made.picture();

@@ -1,4 +1,4 @@
-/* Glyphwork 0.1.0, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources 3122ae8cb72ea66aa9fce34c9c55ef7448c4f6d36690b0cb8cdc9a7610cebee1 */
+/* Glyphwork 0.1.0, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources ce6bd2af2335673ddbd2e7dc1355bb5023c89edb07d466cd0b6371b2dddd7e32 */
 var Glyphwork = (() => {
 "use strict";
 const place = (() => {
@@ -1957,8 +1957,7 @@ function bindWaveform(host, on, options) {
         return made;
     };
     function drawWave(of, pen, colour, width, height, dense) {
-        const { frames, peaks, top = 1 } = of;
-        const y = (sample) => height / 2 - (Math.min(top, Math.max(-top, sample)) / top) * (height / 2 - dense);
+        const { frames, peaks, top = 1, channels = 1 } = of;
         pen.fillStyle = pen.strokeStyle = colour;
         const [from, to] = [Math.max(0, Math.floor(view[0])), Math.min(frames, Math.ceil(view[1]))];
         const [left, right] = [xOf(from, width), xOf(to, width)];
@@ -1967,22 +1966,26 @@ function bindWaveform(host, on, options) {
         const columns = Math.floor((right - left) / each);
         if (to <= from || columns < 1)
             return;
-        if (to - from < columns) {
-            // So close that each sample has more than a column: a line through them.
-            const samples = peaks.call(of, from, to, to - from);
-            pen.lineWidth = 1.5 * dense;
-            pen.lineJoin = "round";
-            pen.beginPath();
-            for (let n = 0; n < to - from; n += 1)
-                pen.lineTo(xOf(from + n + 0.5, width), y(samples[2 * n]));
-            pen.stroke();
-            return;
-        }
-        const values = peaks.call(of, from, to, columns);
-        for (let n = 0; n < columns; n += 1) {
-            const [low, high] = [y(values[2 * n]), y(values[2 * n + 1])];
-            const tall = Math.max(wide, dense, low - high);
-            pen.fillRect(left + n * each, (low + high - tall) / 2, wide, tall);
+        const lane = height / channels;
+        for (let channel = 0; channel < channels; channel += 1) {
+            const y = (sample) => lane * (channel + 0.5) - (Math.min(top, Math.max(-top, sample)) / top) * (lane / 2 - dense);
+            if (to - from < columns) {
+                // So close that each sample has more than a column: a line through them.
+                const samples = peaks.call(of, from, to, to - from, channel);
+                pen.lineWidth = 1.5 * dense;
+                pen.lineJoin = "round";
+                pen.beginPath();
+                for (let n = 0; n < to - from; n += 1)
+                    pen.lineTo(xOf(from + n + 0.5, width), y(samples[2 * n]));
+                pen.stroke();
+                continue;
+            }
+            const values = peaks.call(of, from, to, columns, channel);
+            for (let n = 0; n < columns; n += 1) {
+                const [low, high] = [y(values[2 * n]), y(values[2 * n + 1])];
+                const tall = Math.max(wide, dense, low - high);
+                pen.fillRect(left + n * each, (low + high - tall) / 2, wide, tall);
+            }
         }
     }
     let due = 0;
