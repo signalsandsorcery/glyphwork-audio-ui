@@ -1,4 +1,4 @@
-/* Glyphwork 0.1.0, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources 249eaf3cd84a1fd396daf3bef98f24dd09aba25edf6d200c7be5ea51246a2115 */
+/* Glyphwork 0.1.0, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources df2d1fbcdd6746a7acff002354c2ec0f89382f6fde35fab2553c30add0cec4b2 */
 var Glyphwork = Object.assign(Glyphwork || {}, (() => {
 "use strict";
 const scale = (() => {
@@ -374,6 +374,7 @@ function bindWaveform(host, on, options) {
             if (next !== wave) {
                 view = [0, next?.frames || 1];
                 hold = anchor = nudged = null; // the hand was on the one before
+                stays = undefined;
             }
             wave = next;
             drawn.key = "";

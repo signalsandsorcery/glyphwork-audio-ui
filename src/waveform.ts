@@ -409,6 +409,7 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
       if (next !== wave) {
         view = [0, next?.frames || 1];
         hold = anchor = nudged = null; // the hand was on the one before
+        stays = undefined;
       }
       wave = next;
       drawn.key = "";

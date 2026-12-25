@@ -196,6 +196,19 @@ test("with Shift a press moves an end of the stretch, and the hand goes on from 
   assert.deepEqual(cut.take(), [], "a cut under the hand is a cut");
 });
 
+test("the end that stays is not the one of the recording before", () => {
+  const made = view();
+  const press = () => { made.hand("down", 120, { shiftKey: true }); made.hand("up", 120); return made.take()[0]; };
+  made.wave.playhead(400);
+  made.wave.mark(null, 100);
+  made.wave.show(made.sound);
+  assert.deepEqual(press(), ["stretch", 100, 600], "the same recording read again keeps it");
+  const next = view();
+  next.wave.playhead(400); next.wave.mark(null, 100); next.wave.show({ ...next.sound });
+  next.hand("down", 120, { shiftKey: true });
+  assert.deepEqual(next.take()[0], ["stretch", 400, 600], "another one begins at its head");
+});
+
 test("the end that stays is said with the stretch", () => {
   const heard = [];
   const host = view();
