@@ -1,4 +1,4 @@
-/* Glyphwork 0.1.0, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources ce6bd2af2335673ddbd2e7dc1355bb5023c89edb07d466cd0b6371b2dddd7e32 */
+/* Glyphwork 0.1.0, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources 295aa01268bc94a2e32e98bad3c00f7452407003b01b3ec9e62b1d87e97a6147 */
 var Glyphwork = Object.assign(Glyphwork || {}, (() => {
 "use strict";
 const scale = (() => {
@@ -85,6 +85,14 @@ function bindWaveform(host, on, options) {
                 for (let n = 0; n < to - from; n += 1)
                     pen.lineTo(xOf(from + n + 0.5, width), y(samples[2 * n]));
                 pen.stroke();
+                // And a dot for each when there is room.
+                const apart = (right - left) / (to - from);
+                if (apart > 5 * dense)
+                    for (let n = 0; n < to - from; n += 1) {
+                        pen.beginPath();
+                        pen.arc(xOf(from + n + 0.5, width), y(samples[2 * n]), Math.min(apart / 5, 3 * dense), 0, 2 * Math.PI);
+                        pen.fill();
+                    }
                 continue;
             }
             const values = peaks.call(of, from, to, columns, channel);

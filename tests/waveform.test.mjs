@@ -67,6 +67,14 @@ test("a column for each dot of the screen, from the lowest to the highest sample
   assert.deepEqual(bars(made)[399], [399, 2, 1, 122.5]); // of 200 dots, and two of them free at each edge
 });
 
+test("single samples are dots on the line, once they are far enough apart", () => {
+  const made = view({ peaks: (from, to, columns) => Array.from({ length: 2 * columns }, () => 0) });
+  const dots = (from, to) => { made.wave.look(from, to); made.picture(); return made.canvases.at(-1).drawn.filter(([name]) => name === "arc").map(([, , ...at]) => at.slice(0, 3)); };
+  assert.deepEqual(dots(0, 40), [], "five dots of the screen for each");
+  assert.deepEqual(dots(10, 30).slice(0, 2), [[5, 50, 2], [15, 50, 2]]);
+  assert.equal(dots(10, 14)[0][2], 3, "and no larger than this");
+});
+
 test("two channels lie one below the other, each asked for by its number and with room of its own", () => {
   const made = view({ dense: 2, frames: 400 });
   const asked = [];

@@ -140,6 +140,13 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
         pen.beginPath();
         for (let n = 0; n < to - from; n += 1) pen.lineTo(xOf(from + n + 0.5, width), y(samples[2 * n]));
         pen.stroke();
+        // And a dot for each when there is room.
+        const apart = (right - left) / (to - from);
+        if (apart > 5 * dense) for (let n = 0; n < to - from; n += 1) {
+          pen.beginPath();
+          pen.arc(xOf(from + n + 0.5, width), y(samples[2 * n]), Math.min(apart / 5, 3 * dense), 0, 2 * Math.PI);
+          pen.fill();
+        }
         continue;
       }
       const values = peaks.call(of, from, to, columns, channel);
