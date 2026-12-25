@@ -168,10 +168,15 @@ steps.light(4); // the step that plays; null puts the light out
 A tap takes a step to its next level. A stroke gives every step it passes the level of its first one, and stays in its row; Escape puts
 back what it changed. A finger that goes sideways draws, and one that goes up or down scrolls the page, so a finger's step changes when it
 is lifted or moves sideways. The arrows, Home and End go from step to step, Space and Enter take the next level, a digit sets one, and Shift
-with an arrow draws. The steps draw a change at once, and `set` corrects it if your application decides otherwise. `shape` changes the number
+with an arrow draws. A key that the steps use is not passed on to your page. If Space is Play there, `spaceAndDigits: false` leaves it and
+the digits to you. The steps draw a change at once, and `set` corrects it if your application decides otherwise. `shape` changes the number
 of steps and the beats.
 
-No step is narrower than `--steps-min` (24px): on a small screen sixteen steps take two lines. The look is in `--steps-height` (36px),
+A row can have buttons of your own before its steps, one that shuffles it or plays its sound: give `{ name: "Kick", head: [shuffle, play] }`
+in place of the name. The left arrow leads to them from the first step, and what they do is yours.
+
+No step is narrower than `--steps-min` (24px). A row that does not fit breaks into lines of one length, each beginning on a beat: 8 and 8 for
+sixteen steps in 4/4, 4, 4 and 4 for twelve in 3/4. The look is in `--steps-height` (36px),
 `--steps-on`, `--steps-off`, `--steps-beat` and `--steps-light`. What plays a pattern in time is your engine's work, and not this widget's.
 
 Piano keys, in an empty `<div id="keys"></div>`:

@@ -1,4 +1,4 @@
-/* Glyphwork 0.1.0, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources d80c5cae8f5e6be408eeb7f6ec8851cd74c363f5c61b8c9d2e2aefe2ee341f2b */
+/* Glyphwork 0.1.0, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources 7c03177fe475574c5e7c4af97c7b757283553ee1f3cb0120c2b99b2049211676 */
 var Glyphwork = Object.assign(Glyphwork || {}, (() => {
 "use strict";
 const scale = (() => {
@@ -13,8 +13,9 @@ const steps = (() => {
 /** Rows of steps for a pattern: tapped, or drawn over with one stroke. */
 const STYLE = `
 :where([data-glyphwork="steps"]) { display: grid; gap: 10px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-:where([data-glyphwork="steps"] [role="row"]) { display: grid; gap: 4px; }
-:where([data-glyphwork="steps"] .cells) { display: grid; touch-action: pan-y; cursor: pointer; }
+:where([data-glyphwork="steps"] [role="row"]) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+:where([data-glyphwork="steps"] [role="rowheader"]) { flex: 1; }
+:where([data-glyphwork="steps"] .cells) { flex: 1 0 100%; display: grid; touch-action: pan-y; cursor: pointer; }
 :where([data-glyphwork="steps"] .cells b) { height: var(--steps-height, 36px); margin: 1px; border-radius: 4px; background: linear-gradient(to top, var(--steps-on, #ffb765) var(--level), var(--steps-off, #8884) 0); }
 :where([data-glyphwork="steps"] .cells b.beat) { box-shadow: inset 0 2px var(--steps-beat, #929ba6); }
 :where([data-glyphwork="steps"] .cells b.lit) { outline: 2px solid var(--steps-light, #78b9c4); }
@@ -24,11 +25,11 @@ const STYLE = `
 const SIDEWAYS = 6;
 /**
  * Fills `element` with a row of steps for each name. No step is narrower than `--steps-min`, 24px: if they do not fit, each row breaks
- * into halves, quarters and so on. The steps are `b` elements with the classes `beat` and `lit` and their level in `data-level`; any
+ * into lines of one length that begin on a beat. The steps are `b` elements with the classes `beat` and `lit` and their level in `data-level`; any
  * rule of the page's own style comes before the ones here.
  */
 function bindSteps(element, options) {
-    const { rows, levels = ["off", "on"], onChange, onStroke } = options;
+    const { levels = ["off", "on"], spaceAndDigits = true, onChange, onStroke } = options;
     let { steps, beats = [] } = options;
     const page = element.ownerDocument;
     const window = page.defaultView;
@@ -43,19 +44,26 @@ function bindSteps(element, options) {
         element.setAttribute("aria-label", "Steps");
     const style = make("style", element);
     style.textContent = STYLE;
-    const lines = rows.map((name) => {
+    const lines = options.rows.map((row) => {
+        const { name, head = [] } = typeof row === "string" ? { name: row } : row;
         const line = make("div", element);
         line.setAttribute("role", "row");
         const title = make("span", line);
         title.setAttribute("role", "rowheader");
         title.textContent = name;
+        for (const button of head) {
+            const place = make("span", line);
+            place.setAttribute("role", "gridcell");
+            place.append(button);
+            button.tabIndex = -1;
+        }
         const box = make("div", line);
         box.className = "cells";
         box.setAttribute("role", "presentation");
-        return { name, line, box, cells: [], levels: [] };
+        return { name, head, line, box, cells: [], levels: [] };
     });
     // ───────────── what is drawn ─────────────
-    /** The one step that Tab goes to, how many steps lie side by side, and the step that plays. */
+    /** The one step that Tab goes to, how many steps lie side by side, and the step that plays. Step -1 is the last button before the steps. */
     let at = { row: 0, step: 0 };
     let across = steps;
     let lit = null;
@@ -78,12 +86,16 @@ function bindSteps(element, options) {
         }
         lit = step;
     };
+    const placeOf = (row, step) => {
+        const line = lines[row];
+        return step < 0 ? line?.head[line.head.length + step] : line?.cells[step];
+    };
     const focus = (row, step, take = true, preventScroll = false) => {
-        const last = lines[at.row].cells[at.step];
+        const last = placeOf(at.row, at.step);
         if (last)
             last.tabIndex = -1;
         at = { row, step };
-        const cell = lines[row].cells[step];
+        const cell = placeOf(row, step);
         cell.tabIndex = 0;
         if (take)
             cell.focus({ preventScroll });
@@ -91,14 +103,23 @@ function bindSteps(element, options) {
     const measure = () => {
         const { box } = lines[0];
         const least = parseFloat(window.getComputedStyle(element).getPropertyValue("--steps-min")) || 24;
-        across = steps;
-        while (box.clientWidth / across < least && across % 2 === 0)
-            across /= 2;
+        const counts = Array.from({ length: steps }, (_, less) => steps - less).filter((count) => box.clientWidth / count >= least);
+        const onBeats = (count) => {
+            for (let step = count; step < steps; step += count)
+                if (beats.length && !beats.includes(step))
+                    return false;
+            return count > 1;
+        };
+        // Not on the screen yet: it comes here again when it is.
+        if (!box.clientWidth)
+            across = steps;
+        else
+            across = counts.find((count) => steps % count === 0 && onBeats(count)) ?? counts.find(onBeats) ?? counts[0] ?? 1;
         for (const line of lines)
             line.box.style.gridTemplateColumns = `repeat(${across}, minmax(0, 1fr))`;
     };
     const build = () => {
-        const held = lines[at.row].cells[at.step] === page.activeElement && page.activeElement !== null;
+        const held = placeOf(at.row, at.step) === page.activeElement && page.activeElement !== null;
         lines.forEach(({ box, cells }, row) => {
             for (const cell of cells.splice(steps))
                 cell.remove();
@@ -195,6 +216,8 @@ function bindSteps(element, options) {
         if (event.ctrlKey || event.metaKey || event.altKey)
             return;
         const { row, step } = at;
+        // A button before the steps has its own Space and Enter; only the arrows are ours there.
+        const keys = step >= 0 && (spaceAndDigits || event.key === "Enter");
         if (event.key === "Escape" && stroke) {
             for (const [one, level] of stroke.was)
                 change(row, one, level, event);
@@ -205,29 +228,38 @@ function bindSteps(element, options) {
         else if (stroke) {
             return;
         }
-        else if (event.key === " " || event.key === "Enter") {
+        else if (keys && (event.key === " " || event.key === "Enter")) {
             if (!event.repeat)
                 begin(row, step, next(row, step), event);
             end();
         }
-        else if (/^\d$/.test(event.key) && Number(event.key) < levels.length) {
+        else if (keys && /^\d$/.test(event.key) && Number(event.key) < levels.length) {
             begin(row, step, Number(event.key), event);
             end();
         }
         else {
-            const to = { ArrowLeft: [row, step - 1], ArrowRight: [row, step + 1], ArrowUp: [row - 1, step], ArrowDown: [row + 1, step], Home: [row, 0], End: [row, steps - 1] }[event.key];
+            const beside = (other) => [other, placeOf(other, step) ? step : 0];
+            const to = { ArrowLeft: [row, step - 1], ArrowRight: [row, step + 1], ArrowUp: beside(row - 1), ArrowDown: beside(row + 1), Home: [row, 0], End: [row, steps - 1] }[event.key];
             if (!to)
                 return;
-            if (lines[to[0]]?.cells[to[1]]) {
-                if (event.shiftKey)
+            if (placeOf(to[0], to[1])) {
+                if (event.shiftKey && step >= 0 && to[1] >= 0)
                     begin(to[0], to[1], lines[row].levels[step] ?? 0, event);
                 end();
                 focus(to[0], to[1]);
             }
         }
         event.preventDefault();
+        // One press, one effect: Space is Play on many a page.
+        event.stopPropagation();
     };
-    const listeners = [["pointerdown", down], ["pointermove", move], ["pointerup", up], ["pointercancel", up], ["lostpointercapture", up], ["keydown", keydown]];
+    /** A mouse or a screen reader may come to a button before the steps by itself. */
+    const focusin = (event) => lines.forEach(({ head }, row) => {
+        const place = head.indexOf(event.target);
+        if (place >= 0)
+            focus(row, place - head.length, false);
+    });
+    const listeners = [["pointerdown", down], ["pointermove", move], ["pointerup", up], ["pointercancel", up], ["lostpointercapture", up], ["keydown", keydown], ["focusin", focusin]];
     for (const [name, listener] of listeners)
         element.addEventListener(name, listener);
     const watch = new window.ResizeObserver(measure);
