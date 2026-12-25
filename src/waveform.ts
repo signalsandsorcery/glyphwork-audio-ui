@@ -1,4 +1,4 @@
-/** A view of a recording: its wave, a stretch that a hand marks, and a play head. */
+/** A view of a recording: its wave, a stretch that a hand marks, a play head, and parts with colours and cuts between them. */
 
 export interface Wave {
   /** How long it is. */
@@ -17,15 +17,28 @@ export interface Wave {
 /** Two frames, the smaller one first. */
 export type Stretch = readonly [from: number, to: number];
 
+/** A part of the view, from `from` to where the next one begins. */
+export interface Part {
+  from: number;
+  /** The colour of its wave and, paler, of its ground. Without one it looks as if it were no part. */
+  colour?: string;
+  /** What is seen here instead of the wave of `show`: another take, for example, as long as that one. Give the same object again, and it is not read again. */
+  wave?: Wave;
+  /** A letter or a word in its corner, if there is room. A screen reader hears it with the place. */
+  name?: string;
+}
+
 /** What a hand asks for. The view changes nothing itself: your application does, and calls `playhead` or `mark`. */
 export interface WaveformHandlers {
   /** A press on a place, or an arrow key. */
   seek(frame: number): void;
   /** The stretch that is marked now, while the hand still moves, or null for none. Without this handler nothing can be marked. */
   stretch?(marked: Stretch | null): void;
-  /** The hand lets go: the stretch is what it is now. */
+  /** The cut before part `n` is to be at `frame`, while the hand still moves. `n` is the number from when the hand came, also if your application has fewer parts by now. Without this handler no cut can be moved. */
+  cut?(n: number, frame: number): void;
+  /** The hand lets go: the stretch, or the cut, is what it is now. */
   drop?(): void;
-  /** The stretch from before the hand came is to be put back. */
+  /** The stretch, or the cut, from before the hand came is to be put back. */
   cancel?(): void;
 }
 
@@ -43,17 +56,19 @@ export interface Waveform {
   /** Shows the frames between these two, as large as the view. Your application holds the zoom. */
   look(from: number, to: number): void;
   mark(stretch: Stretch | null): void;
+  /** Shows these parts, the first one first. What lies before them is the wave as it is. */
+  divide(parts: readonly Part[]): void;
   playhead(frame: number | null): void;
   remove(): void;
 }
 
 const STILL_PX = 6;
 const [MOUSE, FINGER] = [8, 24];
-const COLOURS = { line: "#aab7c6", played: "", stretch: "#8db4ee", head: "#ffb765", pointer: "#ffffff66" };
+const COLOURS = { line: "#aab7c6", played: "", stretch: "#8db4ee", head: "#ffb765", cut: "#f2f4f6", pointer: "#ffffff66" };
 
 /**
  * Makes `host` a view of a wave. Its colours are style properties of the host: `--wave-line`, `--wave-stretch`, `--wave-head`,
- * `--wave-pointer`, and `--wave-played` if what lies before the head has one of its own. The ground is the host's own background.
+ * `--wave-cut`, `--wave-pointer`, and `--wave-played` if what lies before the head has one of its own. The ground is the host's own background.
  */
 export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: WaveformOptions): Waveform {
   const { label, format, bar = 0 } = options;
@@ -73,6 +88,7 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
   let wave: Wave | null = null;
   let view: Stretch = [0, 1];
   let marked: Stretch | null = null;
+  let parts: readonly Part[] = [];
   let head: number | null = null;
   let pointer: number | null = null; // where the mouse is, in pixels
 
@@ -82,20 +98,22 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
   // ───────────── drawing ─────────────
 
   /** The wave does not change while it plays, so it is drawn once in each colour, on a canvas of its own. */
-  let drawn: { key: string; pictures: Map<string, HTMLCanvasElement> } = { key: "", pictures: new Map() };
-  const picture = (colour: string, width: number, height: number, dense: number): HTMLCanvasElement => {
+  let drawn = { key: "", pictures: new WeakMap<Wave, Map<string, HTMLCanvasElement>>() };
+  const picture = (of: Wave, colour: string, width: number, height: number, dense: number): HTMLCanvasElement => {
     const key = [...view, width, height].join();
-    if (drawn.key !== key) drawn = { key, pictures: new Map() };
-    const already = drawn.pictures.get(colour);
+    if (drawn.key !== key) drawn = { key, pictures: new WeakMap() };
+    if (!drawn.pictures.has(of)) drawn.pictures.set(of, new Map());
+    const pictures = drawn.pictures.get(of)!;
+    const already = pictures.get(colour);
     if (already) return already;
     const made = page.createElement("canvas");
     [made.width, made.height] = [width, height];
-    drawWave(made.getContext("2d")!, colour, width, height, dense);
-    drawn.pictures.set(colour, made);
+    drawWave(of, made.getContext("2d")!, colour, width, height, dense);
+    pictures.set(colour, made);
     return made;
   };
-  function drawWave(pen: CanvasRenderingContext2D, colour: string, width: number, height: number, dense: number): void {
-    const { frames, peaks, top = 1 } = wave!;
+  function drawWave(of: Wave, pen: CanvasRenderingContext2D, colour: string, width: number, height: number, dense: number): void {
+    const { frames, peaks, top = 1 } = of;
     const y = (sample: number): number => height / 2 - (Math.min(top, Math.max(-top, sample)) / top) * (height / 2 - dense);
     pen.fillStyle = pen.strokeStyle = colour;
     const [from, to] = [Math.max(0, Math.floor(view[0])), Math.min(frames, Math.ceil(view[1]))];
@@ -106,7 +124,7 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
     if (to <= from || columns < 1) return;
     if (to - from < columns) {
       // So close that each sample has more than a column: a line through them.
-      const samples = peaks.call(wave, from, to, to - from);
+      const samples = peaks.call(of, from, to, to - from);
       pen.lineWidth = 1.5 * dense;
       pen.lineJoin = "round";
       pen.beginPath();
@@ -114,7 +132,7 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
       pen.stroke();
       return;
     }
-    const values = peaks.call(wave, from, to, columns);
+    const values = peaks.call(of, from, to, columns);
     for (let n = 0; n < columns; n += 1) {
       const [low, high] = [y(values[2 * n]), y(values[2 * n + 1])];
       const tall = Math.max(wide, dense, low - high);
@@ -142,6 +160,15 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
     const style = window.getComputedStyle(host);
     const colour = (name: keyof typeof COLOURS): string => style.getPropertyValue(`--wave-${name}`).trim() || COLOURS[name];
     const thin = Math.max(1, Math.round(dense));
+    const x = (frame: number): number => Math.round(Math.min(width, Math.max(0, xOf(frame, width))));
+    const spans = [{ from: -Infinity }, ...parts].map((part: Part, n) => ({ ...part, left: n ? x(part.from) : 0, right: n < parts.length ? x(parts[n].from) : width }));
+    pen.globalAlpha = 0.14;
+    for (const { colour, left, right } of spans) {
+      if (!colour || right <= left) continue;
+      pen.fillStyle = colour;
+      pen.fillRect(left, 0, right - left, height);
+    }
+    pen.globalAlpha = 1;
     if (marked) {
       const [from, to] = [xOf(marked[0], width), xOf(marked[1], width)];
       pen.fillStyle = colour("stretch");
@@ -152,8 +179,31 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
     }
     const at = head === null ? 0 : Math.round(Math.min(width, Math.max(0, xOf(head, width))));
     const played = colour("played") ? at : 0;
-    if (played > 0) pen.drawImage(picture(colour("played"), width, height, dense), 0, 0, played, height, 0, 0, played, height);
-    if (played < width) pen.drawImage(picture(colour("line"), width, height, dense), played, 0, width - played, height, played, 0, width - played, height);
+    const strip = (of: Wave, its: string, left: number, right: number): void => {
+      if (right > left) pen.drawImage(picture(of, its, width, height, dense), left, 0, right - left, height, left, 0, right - left, height);
+    };
+    for (const { wave: of = wave, colour: its, left, right } of spans) {
+      if (its) strip(of, its, left, right);
+      else {
+        strip(of, colour("played"), left, Math.min(right, played));
+        strip(of, colour("line"), Math.max(left, played), right);
+      }
+    }
+    pen.font = `600 ${13 * dense}px ${style.fontFamily}`;
+    for (const { name, colour: its, left, right } of spans) {
+      if (!name || pen.measureText(name).width + 14 * dense > right - left) continue;
+      pen.fillStyle = its || colour("line");
+      pen.fillText(name, left + 7 * dense, 16 * dense);
+    }
+    pen.fillStyle = colour("cut");
+    if (on.cut) for (const { from } of parts) {
+      if (from <= Math.max(0, view[0]) || from >= view[1]) continue;
+      pen.fillRect(x(from), 0, thin, height);
+      // Something that a thumb can find.
+      pen.beginPath();
+      pen.roundRect(x(from) - 4 * thin, height / 2 - 13 * dense, 9 * thin, 26 * dense, 4 * dense);
+      pen.fill();
+    }
     if (pointer !== null) {
       pen.fillStyle = colour("pointer");
       pen.fillRect(Math.round(pointer * dense), 0, thin, height);
@@ -170,7 +220,8 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
 
   const say = (name: string, value: string): void => { if (host.getAttribute(name) !== value) host.setAttribute(name, value); };
   const tell = (): void => {
-    const text = wave ? format(head ?? 0) + (marked ? `, marked from ${format(marked[0])} to ${format(marked[1])}` : "") : "empty";
+    const name = parts.filter(({ from }) => from <= (head ?? 0)).at(-1)?.name;
+    const text = wave ? format(head ?? 0) + (name ? `, ${name}` : "") + (marked ? `, marked from ${format(marked[0])} to ${format(marked[1])}` : "") : "empty";
     if (host.getAttribute("aria-valuetext") === text) return;
     say("aria-valuetext", text);
     say("aria-valuemin", "0");
@@ -189,6 +240,8 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
     /** From the edge that was taken to the hand, in frames. */
     off: number;
     edge: boolean;
+    /** The part whose beginning was taken, or -1. */
+    cut: number;
     moved: boolean;
   }
   let hold: Hold | null = null;
@@ -202,6 +255,16 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
     const near = far[1] <= far[0] ? 1 : 0;
     return far[near] <= reach ? near : -1;
   };
+  /** The cut that is under the hand: the number of the part after it, or -1. */
+  const cutAt = (x: number, reach: number): number => {
+    let [near, least] = [-1, reach];
+    if (on.cut) parts.forEach(({ from }, n) => {
+      const far = Math.abs(xOf(from, host.clientWidth) - x);
+      if (from > 0 && far <= least) [near, least] = [n, far];
+    });
+    return near;
+  };
+  const taken = (x: number, reach: number): boolean => edgeAt(x, reach) >= 0 || cutAt(x, reach) >= 0;
   const reachOf = (event: PointerEvent): number => (event.pointerType === "mouse" ? MOUSE : FINGER);
   const between = (a: number, b: number): Stretch => (a < b ? [a, b] : [b, a]);
 
@@ -209,21 +272,25 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
     if (event.button || hold || !wave?.frames) return;
     const x = pixel(event);
     const edge = edgeAt(x, reachOf(event));
+    const cut = edge < 0 ? cutAt(x, reachOf(event)) : -1;
     host.setPointerCapture(event.pointerId);
     const from = edge < 0 ? inside(frameAt(x)) : marked![1 - edge];
-    hold = { finger: event.pointerId, x, from, off: edge < 0 ? 0 : marked![edge] - frameAt(x), edge: edge >= 0, moved: false };
+    const off = edge >= 0 ? marked![edge] - frameAt(x) : cut >= 0 ? parts[cut].from - frameAt(x) : 0;
+    hold = { finger: event.pointerId, x, from, off, edge: edge >= 0, cut, moved: false };
   };
   const move = (event: PointerEvent): void => {
     const x = pixel(event);
     if (event.pointerType === "mouse") {
       pointer = x;
-      host.style.cursor = hold?.edge || edgeAt(x, MOUSE) >= 0 ? "ew-resize" : "";
+      host.style.cursor = hold?.edge || (hold?.cut ?? -1) >= 0 || taken(x, MOUSE) ? "ew-resize" : "";
       paint();
     }
-    if (hold?.finger !== event.pointerId || !on.stretch || !wave) return;
+    if (hold?.finger !== event.pointerId || (hold.cut < 0 && !on.stretch) || !wave) return;
     if (!hold.moved && Math.abs(x - hold.x) < STILL_PX) return;
     hold.moved = true;
-    on.stretch(between(hold.from, inside(frameAt(x) + hold.off)));
+    const to = inside(frameAt(x) + hold.off);
+    if (hold.cut >= 0) on.cut!(hold.cut, to);
+    else on.stretch!(between(hold.from, to));
   };
   const up = (event: PointerEvent): void => {
     if (hold?.finger !== event.pointerId) return;
@@ -236,7 +303,7 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
   const leave = (): void => { pointer = null; paint(); };
   /** The browser asks before the first move whether the page may scroll: not with an edge under the finger. */
   const touch = (event: TouchEvent): void => {
-    if (event.cancelable && event.touches.length === 1 && edgeAt(pixel(event.touches[0]), FINGER) >= 0) event.preventDefault();
+    if (event.cancelable && event.touches.length === 1 && taken(pixel(event.touches[0]), FINGER)) event.preventDefault();
   };
 
   // ───────────── keys ─────────────
@@ -293,6 +360,7 @@ export function bindWaveform(host: HTMLElement, on: WaveformHandlers, options: W
     },
     look(from, to) { if (to > from) view = [from, to]; paint(); },
     mark(stretch) { marked = stretch; tell(); paint(); },
+    divide(next) { parts = next; tell(); paint(); },
     playhead(frame) { head = frame; tell(); paint(); },
     remove() {
       watch.disconnect();

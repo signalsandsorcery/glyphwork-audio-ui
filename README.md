@@ -260,6 +260,21 @@ the stretch away. Your application holds the zoom: `look(from, to)` shows those 
 change and not while it plays, so take them from a file of peaks if the recording is long. Its colours are `--wave-line`, `--wave-head`,
 `--wave-stretch`, `--wave-pointer`, and `--wave-played` if what has been heard has a colour of its own.
 
+It can also be divided into parts, such as the takes that a recording was put together from. Each may have a colour, a name and a wave of
+its own, and the cuts between them can be pulled:
+
+```ts
+const parts = [{ from: 0, colour: "#74aaf4", name: "A" }, { from: 192000, colour: "#ecc65c", name: "B" }];
+const best = bindWaveform(document.querySelector("#best"), {
+  seek: (frame) => best.playhead(frame),
+  cut: (n, frame) => { parts[n].from = frame; best.divide(parts); }, // `drop` when the hand lets go, `cancel` to put it back
+}, { label: "The best of both", format: (frame) => `${Math.floor(frame / 48000)} s` });
+best.show(recording); // as above; a part with a `wave` shows that one instead
+best.divide(parts);
+```
+
+Your application says what a cut may do: one that must stay between its neighbours is held there by `cut`.
+
 ### In a page without a bundler
 
 [`dist/glyphwork.js`](dist/glyphwork.js) is all of it as one plain script, with everything on the object `Glyphwork`:
