@@ -11,7 +11,7 @@ class Element extends EventTarget {
   set className(names) { this.classes = new Set(names.split(" ")); }
   get classList() {
     const { classes } = this;
-    return { add: (name) => classes.add(name), remove: (name) => classes.delete(name), toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)) };
+    return { contains: (name) => classes.has(name), add: (name) => classes.add(name), remove: (name) => classes.delete(name), toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)) };
   }
   append(child) { child.parent = this; this.children.push(child); }
   remove() { this.parent.children = this.parent.children.filter((child) => child !== this); }
@@ -22,8 +22,8 @@ class Element extends EventTarget {
   hasPointerCapture(id) { return this.captured.has(id); }
   size(value) { return value.endsWith("%") ? (this.parent.offsetWidth * parseFloat(value)) / 100 : parseFloat(value); }
   get clientWidth() { return WIDE; }
-  get offsetWidth() { return this.style.width ? this.size(this.style.width) : WIDE; }
-  get offsetLeft() { return this.size(this.style.left); }
+  get offsetWidth() { return Math.round(this.style.width ? this.size(this.style.width) : WIDE); }
+  get offsetLeft() { return Math.round(this.size(this.style.left)); }
   get offsetHeight() { return this.classes.has("black") ? 62 : 100; }
   getBoundingClientRect() { return { left: -(this.parent?.scrollLeft ?? 0), top: 0, width: this.offsetWidth, height: 100 }; }
 }
@@ -86,6 +86,16 @@ test("fingers play each their own key, slide from key to key, and are louder nea
   assert.deepEqual(take(), [[-61]]);
 });
 
+test("black keys can be wider, and are hit where they are drawn", () => {
+  const drawn = keyboard({ blackWidth: 0.75 });
+  assert.equal(drawn.keys.children[1].offsetWidth, 30);
+  assert.equal(drawn.keys.children[1].offsetLeft, 25);
+  for (const [{ finger, take }, key] of [[drawn, 61], [keyboard(), 60]]) {
+    finger("down", 1, 26, 20);
+    assert.equal(take()[0][0], key);
+  }
+});
+
 test("a key that two hands hold goes down once, and up with the last", () => {
   const { finger, letter, take } = keyboard();
   finger("down", 1, 20, 100);
@@ -142,6 +152,59 @@ test("arrows choose a key and say its name, Enter plays it", () => {
   assert.deepEqual(take(), [[61, 100], [-61], [73, 100]]);
   send(element, "blur");
   assert.deepEqual(take(), [[-73]]);
+});
+
+test("a key says the name that is written on it, with its octave, and whether it is marked", () => {
+  const { element, made, keys, send } = keyboard({ low: 48, high: 84, markedAs: "in the scale" });
+  const say = (key) => { send(element, "keydown", { key }); return element.children.at(-1).textContent; };
+  made.label(61, "D♭");
+  made.mark(61, true);
+  assert.equal(keys.children[13].textContent, "D♭");
+  assert.equal(say("ArrowRight"), "D flat 4, in the scale");
+  // Another scale: the name is new at the next arrow, and what is lit has no part in it.
+  made.label(61, "C♯");
+  made.mark(61, false);
+  made.show(61, true);
+  made.show(61, false);
+  assert.equal(say("ArrowLeft"), "C 4");
+  assert.equal(say("ArrowRight"), "C sharp 4");
+  // The octave goes with the letter.
+  made.label(59, "C♭");
+  made.label(60, "B♯");
+  assert.equal(say("ArrowLeft"), "B sharp 3");
+  assert.equal(say("ArrowLeft"), "C flat 4");
+  // Nothing written: it still has a name to say.
+  made.label(59, "");
+  assert.equal(keys.children[11].textContent, "");
+  say("ArrowRight");
+  assert.equal(say("ArrowLeft"), "B 3");
+  // Keys that are not there.
+  made.label(20, "x"); made.mark(20, true); made.reveal(20); made.reveal(60, 200);
+});
+
+test("a mark stays through lighting and playing, and is not spoken without words for it", () => {
+  const { element, made, send, finger, with_ } = keyboard();
+  made.mark(61, true);
+  made.show(61, true);
+  finger("down", 1, 40, 20);
+  finger("up", 1, 40, 20);
+  made.show(61, false);
+  assert.equal(with_("marked"), 1);
+  send(element, "keydown", { key: "ArrowRight" });
+  assert.equal(element.children.at(-1).textContent, "C sharp 4");
+});
+
+test("keys are brought into view together, and what is in view stays where it is", () => {
+  const { made, view } = keyboard({ low: 36, high: 84 }); // 29 white keys of 40, of which 14 are in view
+  view.scrollLeft = 0;
+  made.reveal(36, 59); // exactly the first 14
+  assert.equal(view.scrollLeft, 0);
+  made.reveal(60, 67); // white keys 14 to 18
+  assert.equal(view.scrollLeft, 380);
+  made.reveal(67); // in view, though not in the middle
+  assert.equal(view.scrollLeft, 380);
+  made.reveal(36);
+  assert.equal(view.scrollLeft, -260); // a browser stops at the start
 });
 
 test("the application lights keys, and hears nothing of it", () => {

@@ -164,7 +164,25 @@ keys.show(64, true); // your application plays this one: it lights up
 
 They are 110 pixels high and as wide as the element. Where the white keys would be narrower than `--key-min`, 40 pixels, a strip above
 them moves along. The letters A to K play the white keys, W to U the black ones, and Z and X change the octave; `letters: false`
-turns that off. Every key goes up when the window loses the focus. Your own style for `b.black`, `b.down` and `b.lit` comes before theirs.
+turns that off. A black key is 0.6 of a white one wide; `blackWidth: 0.75` makes it easier for a finger. Every key goes up when the window
+loses the focus. Your own style for `b.black`, `b.down` and `b.lit` comes before theirs.
+
+For a scale, write its names on the keys and mark them:
+
+```ts
+keys.label(61, "D♭"); // the same key is C♯ in another scale
+keys.mark(61, true); // the class "marked"
+keys.reveal(60, 67); // on a narrow screen: moves until these keys are in view
+```
+
+How a marked key looks is your page's. Give it a shape and not only a colour, so that it is seen by who sees no colours, too:
+
+```css
+#keys b.marked { flex-direction: column; justify-content: flex-end; align-items: center; }
+#keys b.marked::before { content: "●"; font-size: 8px; }
+```
+
+With the option `markedAs: "in the scale"` a screen reader says "D flat 4, in the scale" when the arrow keys come to it.
 
 A line view, in `<canvas id="curve" aria-label="The filter's curve" role="img" style="width: 320px; height: 120px"></canvas>`:
 
