@@ -13,11 +13,19 @@ export interface KeyboardOptions {
   onUp: (key: number, event?: Event) => void;
   /** Whether the computer's keys play. The letters A to K are the white keys from a C on, W to U the black ones, Z and X change the octave. */
   letters?: boolean;
+  /** What a screen reader says after the name of a key that is marked, such as "in the scale". */
+  markedAs?: string;
 }
 
 export interface Keyboard {
   /** Lights a key that something else plays, or puts its light out. */
   show(key: number, on: boolean): void;
+  /** Writes a name on a key in place of its own: D♭ or C♯, as the scale has it. Who chooses keys with the arrows hears it with its octave. */
+  label(key: number, text: string): void;
+  /** Gives a key the class `marked`, or takes it away: for the keys of a scale. */
+  mark(key: number, on: boolean): void;
+  /** Moves a keyboard that is wider than its place until this key is in view, or all from this one to `last`. If it is already, nothing moves. */
+  reveal(key: number, last?: number): void;
   /** Lets go of every key and takes the keyboard off its element. */
   remove(): void;
 }
@@ -28,6 +36,13 @@ const isBlack = (key: number): boolean => [1, 3, 6, 8, 10].includes(key % 12);
 const LETTERS = ["KeyA", "KeyW", "KeyS", "KeyE", "KeyD", "KeyF", "KeyT", "KeyG", "KeyY", "KeyH", "KeyU", "KeyJ", "KeyK", "KeyO", "KeyL", "KeyP", "Semicolon"];
 const NAMES = ["C", "C sharp", "D", "D sharp", "E", "F", "F sharp", "G", "G sharp", "A", "A sharp", "B"];
 const LETTER_VELOCITY = 100;
+
+/** A key's name as it is spoken. The octave belongs to the letter: C♭ 4 is the key below C 4, and B♯ 3 is C 4 itself. */
+function spokenName(key: number, label: string | undefined): string {
+  const name = label || NAMES[key % 12];
+  const over = key % 12 === 11 && /^C[♭b]/.test(name) ? 1 : key % 12 === 0 && /^B[♯#]/.test(name) ? -1 : 0;
+  return `${name.replace(/♭/g, " flat").replace(/[♯#]/g, " sharp")} ${Math.floor(key / 12) - 1 + over}`;
+}
 
 /** Where each key lies: `left` and `width` in white keys from the left. Black keys are drawn over the white ones. */
 export function keyLayout(low: number, high: number): { key: number; black: boolean; left: number; width: number }[] {
@@ -58,11 +73,11 @@ const STYLE = `
 
 /**
  * Fills `element` with the keys from `low` to `high`. They are as wide as it, but no white key is narrower than `--key-min`, 40px;
- * if they do not all fit then, a strip above them moves along. The keys are `b` elements with the classes `black`, `down` and
- * `lit`; any rule of the page's own style comes before the ones here.
+ * if they do not all fit then, a strip above them moves along. The keys are `b` elements with the classes `black`, `down`, `lit` and
+ * `marked`; any rule of the page's own style comes before the ones here.
  */
 export function bindKeyboard(element: HTMLElement, options: KeyboardOptions): Keyboard {
-  const { onDown, onUp, letters = true } = options;
+  const { onDown, onUp, letters = true, markedAs } = options;
   const page = element.ownerDocument;
   const window = page.defaultView!;
   const layout = keyLayout(options.low, options.high);
@@ -171,9 +186,9 @@ export function bindKeyboard(element: HTMLElement, options: KeyboardOptions): Ke
     view.scrollLeft = ((event.clientX - box.left) / box.width) * keys.offsetWidth - view.clientWidth / 2;
     along();
   };
-  const reveal = (key: number): void => {
-    const { offsetLeft, offsetWidth } = drawn.get(key)!;
-    if (offsetLeft < view.scrollLeft || offsetLeft + offsetWidth > view.scrollLeft + view.clientWidth) view.scrollLeft = offsetLeft + offsetWidth / 2 - view.clientWidth / 2;
+  const reveal = (from: HTMLElement, to = from): void => {
+    const [left, right] = [from.offsetLeft, to.offsetLeft + to.offsetWidth];
+    if (left < view.scrollLeft || right > view.scrollLeft + view.clientWidth) view.scrollLeft = (left + right - view.clientWidth) / 2;
     along();
   };
 
@@ -184,6 +199,7 @@ export function bindKeyboard(element: HTMLElement, options: KeyboardOptions): Ke
   let base = Math.ceil(first / 12) * 12;
   while (base + 12 <= middle) base += 12;
   let chosen = middle;
+  const labels = new Map<number, string>();
   const typing = (target: EventTarget | null): boolean => target instanceof window.HTMLElement && target.matches("input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=button]), textarea, select, [contenteditable]");
   const keydown = (event: KeyboardEvent): void => {
     if (event.ctrlKey || event.metaKey || event.altKey || typing(event.target)) return;
@@ -203,8 +219,9 @@ export function bindKeyboard(element: HTMLElement, options: KeyboardOptions): Ke
     const step = { ArrowLeft: -1, ArrowRight: 1, ArrowDown: -12, ArrowUp: 12 }[event.key];
     if (step) {
       if (drawn.has(chosen + step)) chosen += step;
-      spoken.textContent = `${NAMES[chosen % 12]} ${Math.floor(chosen / 12) - 1}`;
-      reveal(chosen);
+      const key = drawn.get(chosen)!;
+      spoken.textContent = spokenName(chosen, labels.get(chosen)) + (markedAs && key.classList.contains("marked") ? `, ${markedAs}` : "");
+      reveal(key);
       if (holds.has("Enter")) hold("Enter", chosen, event);
     } else if (event.key === "Enter") {
       if (!event.repeat) hold("Enter", chosen, event);
@@ -230,6 +247,17 @@ export function bindKeyboard(element: HTMLElement, options: KeyboardOptions): Ke
 
   return {
     show(key, on) { drawn.get(key)?.classList.toggle("lit", on); },
+    label(key, text) {
+      const made = drawn.get(key);
+      if (!made) return;
+      labels.set(key, text);
+      made.textContent = text;
+    },
+    mark(key, on) { drawn.get(key)?.classList.toggle("marked", on); },
+    reveal(key, last = key) {
+      const [from, to] = [drawn.get(key), drawn.get(last)];
+      if (from && to) reveal(from, to);
+    },
     remove() {
       letGo();
       watch.disconnect();
