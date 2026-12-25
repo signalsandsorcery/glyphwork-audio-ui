@@ -41,7 +41,7 @@ function view({ frames = 1000, peaks, top, dense = 1, colours = {}, mark = true,
       drop() { heard.push(["drop"]); before = stretch; }, cancel() { heard.push(["cancel"]); wave.mark(stretch = before); },
     });
   }
-  if (cuts) Object.assign(on, { cut(n, frame) { heard.push(["cut", n, frame]); }, drop() { heard.push(["drop"]); }, cancel() { heard.push(["cancel"]); } });
+  if (cuts) Object.assign(on, { cut(n, frame) { heard.push(["cut", n, frame]); cuts.call?.(null, n, frame); }, drop() { heard.push(["drop"]); }, cancel() { heard.push(["cancel"]); } });
   const wave = bindWaveform(host, on, { label: "Place", format: (frame) => `${Math.floor(frame / 100)} s`, ...options });
   const sound = { frames, step: 100, top, peaks(from, to, columns) { asked.push([from, to, columns]); return peaks?.(from, to, columns) ?? Array.from({ length: 2 * columns }, (_, n) => (n % 2 ? 0.5 : -0.5)); } };
   if (frames) wave.show(sound);
@@ -264,6 +264,42 @@ test("a cut is pulled from where the hand took it, with its number from then, an
   assert.deepEqual(take(), [["cut", 2, 600], ["cancel"]]);
   const touch = (x) => send("touchstart", { touches: [{ clientX: 10 + x }] });
   assert.deepEqual([touch(110), touch(95), touch(5)], [false, true, false], "a cut under a finger holds the page still");
+});
+
+test("Alt and an arrow move the cut nearest to the head, a tenth of a step, and the same one until Alt is let go", () => {
+  let now = parts();
+  // An application that lets no cut come nearer to the end than 750, and shows it at once.
+  const { wave, key, take, host, send, hand } = view({ mark: false, formatCut: (frame) => `${frame} frames`,
+    cuts: (n, frame) => { now = now.map((part, m) => (m === n ? { ...part, from: Math.min(frame, 750) } : part)); wave.divide(now); } });
+  const alt = { altKey: true };
+  wave.divide(now);
+  wave.playhead(500);
+  assert.equal(key("ArrowRight", alt), true);
+  assert.deepEqual(take(), [["cut", 1, 410], ["drop"]]);
+  assert.equal(host.attributes["aria-valuetext"], "5 s, B, cut at 410 frames");
+  wave.playhead(900); // it plays on, and the cut stays taken
+  key("ArrowLeft", alt);
+  assert.deepEqual(take(), [["cut", 1, 400], ["drop"]]);
+  send("keyup", { key: "Alt" });
+  assert.equal(host.attributes["aria-valuetext"], "9 s", "it is said only while it is moved");
+  key("ArrowLeft", alt);
+  assert.deepEqual(take(), [["cut", 2, 690], ["drop"]]);
+  for (let n = 0; n < 8; n += 1) key("ArrowRight", alt);
+  assert.deepEqual(take().at(-2), ["cut", 2, 760], "it goes on from where the application has it");
+  assert.equal(host.attributes["aria-valuetext"], "9 s, cut at 750 frames");
+  send("blur", {});
+  assert.equal(host.attributes["aria-valuetext"], "9 s", "Alt can be let go in another window");
+  assert.equal(host.attributes["aria-keyshortcuts"], "Alt+ArrowLeft Alt+ArrowRight");
+  hand("down", 80); hand("move", 90); take();
+  assert.equal(key("ArrowLeft", alt), true);
+  assert.deepEqual(take(), [], "not while a hand has one");
+  hand("up", 90); take();
+  assert.deepEqual([key("ArrowUp", alt), key("ArrowLeft", { ...alt, ctrlKey: true })], [false, false], "the others are the page's");
+  wave.divide([{ from: 0, name: "A" }]);
+  assert.equal(key("ArrowLeft", alt), false, "and so are these where no cut is");
+  const without = view({ mark: false });
+  without.wave.divide(parts());
+  assert.deepEqual([without.key("ArrowLeft", alt), without.host.attributes["aria-keyshortcuts"]], [false, undefined]);
 });
 
 test("with no handler for it there is no cut to see or to pull", () => {

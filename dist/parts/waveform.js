@@ -1,4 +1,4 @@
-/* Glyphwork 0.1.0, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources f4d549ac7fc07115b8f955884c31143d532b2ac77f1a8c6cf32c2843b864a7ad */
+/* Glyphwork 0.1.0, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources ec81a183ee766759cb84cacd64c77442d13b541e132f1b58a7a057048ad0e948 */
 var Glyphwork = Object.assign(Glyphwork || {}, (() => {
 "use strict";
 const scale = (() => {
@@ -19,7 +19,7 @@ const COLOURS = { line: "#aab7c6", played: "", stretch: "#8db4ee", head: "#ffb76
  * `--wave-cut`, `--wave-pointer`, and `--wave-played` if what lies before the head has one of its own. The ground is the host's own background.
  */
 function bindWaveform(host, on, options) {
-    const { label, format, bar = 0 } = options;
+    const { label, format, formatCut = format, bar = 0 } = options;
     const page = host.ownerDocument;
     const window = page.defaultView;
     const canvas = page.createElement("canvas");
@@ -31,11 +31,15 @@ function bindWaveform(host, on, options) {
     host.tabIndex = 0;
     host.setAttribute("role", "slider");
     host.setAttribute("aria-label", label);
+    if (on.cut)
+        host.setAttribute("aria-keyshortcuts", "Alt+ArrowLeft Alt+ArrowRight");
     host.append(canvas);
     let wave = null;
     let view = [0, 1];
     let marked = null;
     let parts = [];
+    /** Where the cut is that the keys move, until Alt is let go. */
+    let nudged = null;
     let head = null;
     let pointer = null; // where the mouse is, in pixels
     const xOf = (frame, width) => ((frame - view[0]) / (view[1] - view[0])) * width;
@@ -179,7 +183,7 @@ function bindWaveform(host, on, options) {
         host.setAttribute(name, value); };
     const tell = () => {
         const name = parts.filter(({ from }) => from <= (head ?? 0)).at(-1)?.name;
-        const text = wave ? format(head ?? 0) + (name ? `, ${name}` : "") + (marked ? `, marked from ${format(marked[0])} to ${format(marked[1])}` : "") : "empty";
+        const text = wave ? format(head ?? 0) + (name ? `, ${name}` : "") + (marked ? `, marked from ${format(marked[0])} to ${format(marked[1])}` : "") + (nudged === null ? "" : `, cut at ${formatCut(nudged)}`) : "empty";
         if (host.getAttribute("aria-valuetext") === text)
             return;
         say("aria-valuetext", text);
@@ -265,7 +269,30 @@ function bindWaveform(host, on, options) {
     // ───────────── keys ─────────────
     /** The end that stays while Shift and the arrows move the other one, and the stretch that they have made. */
     let anchor = null;
+    /** The cut that is nearest to a frame, or undefined. */
+    const cutBy = (frame) => {
+        const far = (part) => Math.abs(part.from - frame);
+        return parts.filter(({ from }) => from > 0).sort((a, b) => far(a) - far(b))[0];
+    };
+    /** Alt and an arrow: the cut nearest to the play head goes a tenth of a step. The same one stays taken until Alt is let go. */
+    const nudge = (event) => {
+        const way = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+        const cut = cutBy(nudged ?? head ?? 0);
+        if (!way || !cut || !on.cut || event.ctrlKey || event.metaKey || event.shiftKey)
+            return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (hold)
+            return; // a hand has one already
+        const to = inside(cut.from + way * Math.max(1, Math.round(wave.step / 10)));
+        on.cut(parts.indexOf(cut), to);
+        on.drop?.();
+        nudged = cutBy(to)?.from ?? null; // where your application let it go
+        tell();
+    };
     const keydown = (event) => {
+        if (event.altKey && wave?.frames)
+            return nudge(event);
         if (event.ctrlKey || event.metaKey || event.altKey || !wave?.frames)
             return;
         const { step } = wave;
@@ -301,9 +328,14 @@ function bindWaveform(host, on, options) {
         event.preventDefault();
         event.stopPropagation();
     };
-    const keyup = (event) => { if (event.key === "Shift")
-        anchor = null; };
-    const blur = () => { anchor = null; };
+    const keyup = (event) => {
+        if (event.key === "Shift")
+            anchor = null;
+        if (event.key === "Alt")
+            release();
+    };
+    const release = () => { nudged = null; tell(); };
+    const blur = () => { anchor = null; release(); };
     const listeners = [
         ["pointerdown", down], ["pointermove", move], ["pointerup", up], ["pointercancel", up], ["lostpointercapture", up], ["pointerleave", leave],
         ["touchstart", touch], ["keydown", keydown], ["keyup", keyup], ["blur", blur],
@@ -314,7 +346,7 @@ function bindWaveform(host, on, options) {
         show(next) {
             if (next !== wave) {
                 view = [0, next?.frames || 1];
-                hold = anchor = null; // the hand was on the one before
+                hold = anchor = nudged = null; // the hand was on the one before
             }
             wave = next;
             drawn.key = "";

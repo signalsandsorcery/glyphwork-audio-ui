@@ -273,6 +273,7 @@ best.show(recording); // as above; a part with a `wave` shows that one instead
 best.divide(parts);
 ```
 
+Alt and an arrow move the cut nearest to the play head by a tenth of `step`, and a screen reader hears where it is.
 Your application says what a cut may do: one that must stay between its neighbours is held there by `cut`.
 
 ### In a page without a bundler
