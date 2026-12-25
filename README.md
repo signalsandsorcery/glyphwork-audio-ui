@@ -164,7 +164,8 @@ keys.show(64, true); // your application plays this one: it lights up
 
 They are 110 pixels high and as wide as the element. Where the white keys would be narrower than `--key-min`, 40 pixels, a strip above
 them moves along. The letters A to K play the white keys, W to U the black ones, and Z and X change the octave; `letters: false`
-turns that off. Every key goes up when the window loses the focus. Your own style for `b.black`, `b.down` and `b.lit` comes before theirs.
+turns that off. A black key is 0.6 of a white one wide; `blackWidth: 0.75` makes it easier for a finger. Every key goes up when the window
+loses the focus. Your own style for `b.black`, `b.down` and `b.lit` comes before theirs.
 
 For a scale, write its names on the keys and mark them:
 

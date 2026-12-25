@@ -13,6 +13,8 @@ export interface KeyboardOptions {
   onUp: (key: number, event?: Event) => void;
   /** Whether the computer's keys play. The letters A to K are the white keys from a C on, W to U the black ones, Z and X change the octave. */
   letters?: boolean;
+  /** How wide a black key is, as a part of a white one: 0.6 by itself. Wider ones are easier to hit with a finger. */
+  blackWidth?: number;
   /** What a screen reader says after the name of a key that is marked, such as "in the scale". */
   markedAs?: string;
 }
@@ -45,14 +47,14 @@ function spokenName(key: number, label: string | undefined): string {
 }
 
 /** Where each key lies: `left` and `width` in white keys from the left. Black keys are drawn over the white ones. */
-export function keyLayout(low: number, high: number): { key: number; black: boolean; left: number; width: number }[] {
+export function keyLayout(low: number, high: number, blackWidth = 0.6): { key: number; black: boolean; left: number; width: number }[] {
   const from = isBlack(low) ? low - 1 : low;
   const to = isBlack(high) ? high + 1 : high;
   const keys = [];
   let whites = 0;
   for (let key = from; key <= to; key += 1) {
     const black = isBlack(key);
-    keys.push(black ? { key, black, left: whites - 0.3, width: 0.6 } : { key, black, left: whites, width: 1 });
+    keys.push(black ? { key, black, left: whites - blackWidth / 2, width: blackWidth } : { key, black, left: whites, width: 1 });
     if (!black) whites += 1;
   }
   return keys;
@@ -80,7 +82,7 @@ export function bindKeyboard(element: HTMLElement, options: KeyboardOptions): Ke
   const { onDown, onUp, letters = true, markedAs } = options;
   const page = element.ownerDocument;
   const window = page.defaultView!;
-  const layout = keyLayout(options.low, options.high);
+  const layout = keyLayout(options.low, options.high, options.blackWidth);
   const whites = layout.filter(({ black }) => !black).length;
   const [first, last] = [layout[0].key, layout[layout.length - 1].key];
 

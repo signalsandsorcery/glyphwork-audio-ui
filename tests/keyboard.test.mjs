@@ -86,6 +86,16 @@ test("fingers play each their own key, slide from key to key, and are louder nea
   assert.deepEqual(take(), [[-61]]);
 });
 
+test("black keys can be wider, and are hit where they are drawn", () => {
+  const drawn = keyboard({ blackWidth: 0.75 });
+  assert.equal(drawn.keys.children[1].offsetWidth, 30);
+  assert.equal(drawn.keys.children[1].offsetLeft, 25);
+  for (const [{ finger, take }, key] of [[drawn, 61], [keyboard(), 60]]) {
+    finger("down", 1, 26, 20);
+    assert.equal(take()[0][0], key);
+  }
+});
+
 test("a key that two hands hold goes down once, and up with the last", () => {
   const { finger, letter, take } = keyboard();
   finger("down", 1, 20, 100);

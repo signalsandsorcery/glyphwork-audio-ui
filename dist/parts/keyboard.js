@@ -1,4 +1,4 @@
-/* Glyphwork 0.1.0, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources b218f16c6703ae9e0c3a0cb4fcbc3f39f15d20c302ecf9ad2c9a81e55125ca0a */
+/* Glyphwork 0.1.0, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources d339b1dee1a7e132b3e2a703f19d7e60f9218b9c126e30ac4a0ac53b81461e85 */
 var Glyphwork = Object.assign(Glyphwork || {}, (() => {
 "use strict";
 const scale = (() => {
@@ -23,14 +23,14 @@ function spokenName(key, label) {
     return `${name.replace(/♭/g, " flat").replace(/[♯#]/g, " sharp")} ${Math.floor(key / 12) - 1 + over}`;
 }
 /** Where each key lies: `left` and `width` in white keys from the left. Black keys are drawn over the white ones. */
-function keyLayout(low, high) {
+function keyLayout(low, high, blackWidth = 0.6) {
     const from = isBlack(low) ? low - 1 : low;
     const to = isBlack(high) ? high + 1 : high;
     const keys = [];
     let whites = 0;
     for (let key = from; key <= to; key += 1) {
         const black = isBlack(key);
-        keys.push(black ? { key, black, left: whites - 0.3, width: 0.6 } : { key, black, left: whites, width: 1 });
+        keys.push(black ? { key, black, left: whites - blackWidth / 2, width: blackWidth } : { key, black, left: whites, width: 1 });
         if (!black)
             whites += 1;
     }
@@ -57,7 +57,7 @@ function bindKeyboard(element, options) {
     const { onDown, onUp, letters = true, markedAs } = options;
     const page = element.ownerDocument;
     const window = page.defaultView;
-    const layout = keyLayout(options.low, options.high);
+    const layout = keyLayout(options.low, options.high, options.blackWidth);
     const whites = layout.filter(({ black }) => !black).length;
     const [first, last] = [layout[0].key, layout[layout.length - 1].key];
     const make = (tag, name, into) => {
