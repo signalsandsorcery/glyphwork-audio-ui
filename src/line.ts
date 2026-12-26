@@ -13,6 +13,8 @@ export interface LineOptions {
 export interface Line {
   /** Draws these values, the first at the left edge and the last at the right one. They are not kept or changed. */
   show(values: ArrayLike<number>): void;
+  /** Draws no more and disconnects the resize observer. */
+  remove(): void;
 }
 
 /**
@@ -25,9 +27,11 @@ export function bindLine(canvas: HTMLCanvasElement, options: LineOptions): Line 
   const pen = canvas.getContext("2d")!;
   let last: Float32Array | null = null;
   let waits = false;
+  let gone = false;
 
   const draw = (): void => {
     waits = false;
+    if (gone) return;
     const dense = window.devicePixelRatio || 1;
     const [width, height] = [Math.round(canvas.clientWidth * dense), Math.round(canvas.clientHeight * dense)];
     if (!width || !height) return;
@@ -68,13 +72,19 @@ export function bindLine(canvas: HTMLCanvasElement, options: LineOptions): Line 
     waits = true;
     window.requestAnimationFrame(draw);
   };
-  new window.ResizeObserver(ask).observe(canvas);
+  const sizes = new window.ResizeObserver(ask);
+  sizes.observe(canvas);
   ask();
   return {
     show(values) {
+      if (gone) return;
       if (last?.length !== values.length) last = new Float32Array(values.length);
       last.set(values);
       ask();
+    },
+    remove() {
+      gone = true;
+      sizes.disconnect();
     },
   };
 }
