@@ -35,10 +35,10 @@ export function bindMeter(canvas: HTMLCanvasElement, options: MeterOptions = {})
   let over = false;
   let waits = false;
   let gone = false;
-  canvas.setAttribute("role", "meter");
-  canvas.setAttribute("aria-valuemin", String(low));
-  canvas.setAttribute("aria-valuemax", String(high));
-  canvas.setAttribute("aria-valuenow", String(low));
+  canvas.setAttribute?.("role", "meter");
+  canvas.setAttribute?.("aria-valuemin", String(low));
+  canvas.setAttribute?.("aria-valuemax", String(high));
+  canvas.setAttribute?.("aria-valuenow", String(low));
 
   const place = (linear: number): number => {
     const level = linear > 0 ? 20 * Math.log10(linear) : -Infinity;
@@ -102,17 +102,17 @@ export function bindMeter(canvas: HTMLCanvasElement, options: MeterOptions = {})
       over ||= now.some(({ peak }) => peak >= 1);
       const maxPeak = now.reduce((m, c) => Math.max(m, c.peak), 0);
       const peakDb = maxPeak > 0 ? Math.max(low, Math.min(high, 20 * Math.log10(maxPeak))) : low;
-      canvas.setAttribute("aria-valuenow", peakDb.toFixed(1));
+      canvas.setAttribute?.("aria-valuenow", peakDb.toFixed(1));
       ask();
     },
     remove() {
       gone = true;
       sizes.disconnect();
       canvas.removeEventListener("pointerdown", out);
-      canvas.removeAttribute("role");
-      canvas.removeAttribute("aria-valuemin");
-      canvas.removeAttribute("aria-valuemax");
-      canvas.removeAttribute("aria-valuenow");
+      canvas.removeAttribute?.("role");
+      canvas.removeAttribute?.("aria-valuemin");
+      canvas.removeAttribute?.("aria-valuemax");
+      canvas.removeAttribute?.("aria-valuenow");
     },
   };
 }

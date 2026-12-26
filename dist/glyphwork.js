@@ -1,4 +1,4 @@
-/* Glyphwork 0.1.0, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources 63e23341f941d46522a2b530b0c23806c41de9de986137d1e0a90f9646072f68 */
+/* Glyphwork 0.1.0, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources 86974660fbc768b9cce38ff0a158510b952a8cbda724c59e1caba49ee6faddce */
 var Glyphwork = (() => {
 "use strict";
 const place = (() => {
@@ -2137,10 +2137,10 @@ function bindMeter(canvas, options = {}) {
     let over = false;
     let waits = false;
     let gone = false;
-    canvas.setAttribute("role", "meter");
-    canvas.setAttribute("aria-valuemin", String(low));
-    canvas.setAttribute("aria-valuemax", String(high));
-    canvas.setAttribute("aria-valuenow", String(low));
+    canvas.setAttribute?.("role", "meter");
+    canvas.setAttribute?.("aria-valuemin", String(low));
+    canvas.setAttribute?.("aria-valuemax", String(high));
+    canvas.setAttribute?.("aria-valuenow", String(low));
     const place = (linear) => {
         const level = linear > 0 ? 20 * Math.log10(linear) : -Infinity;
         if (level <= low)
@@ -2211,17 +2211,17 @@ function bindMeter(canvas, options = {}) {
             over || (over = now.some(({ peak }) => peak >= 1));
             const maxPeak = now.reduce((m, c) => Math.max(m, c.peak), 0);
             const peakDb = maxPeak > 0 ? Math.max(low, Math.min(high, 20 * Math.log10(maxPeak))) : low;
-            canvas.setAttribute("aria-valuenow", peakDb.toFixed(1));
+            canvas.setAttribute?.("aria-valuenow", peakDb.toFixed(1));
             ask();
         },
         remove() {
             gone = true;
             sizes.disconnect();
             canvas.removeEventListener("pointerdown", out);
-            canvas.removeAttribute("role");
-            canvas.removeAttribute("aria-valuemin");
-            canvas.removeAttribute("aria-valuemax");
-            canvas.removeAttribute("aria-valuenow");
+            canvas.removeAttribute?.("role");
+            canvas.removeAttribute?.("aria-valuemin");
+            canvas.removeAttribute?.("aria-valuemax");
+            canvas.removeAttribute?.("aria-valuenow");
         },
     };
 }
