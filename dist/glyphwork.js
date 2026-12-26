@@ -1,4 +1,4 @@
-/* Glyphwork 0.1.0, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources b9c3c8a067b4cfd25e3f6c71c532e0a234ce39da3349185ef59f4cbdf45b3dd5 */
+/* Glyphwork 0.1.0, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources 63e23341f941d46522a2b530b0c23806c41de9de986137d1e0a90f9646072f68 */
 var Glyphwork = (() => {
 "use strict";
 const place = (() => {
@@ -928,8 +928,11 @@ function bindLine(canvas, options) {
     const pen = canvas.getContext("2d");
     let last = null;
     let waits = false;
+    let gone = false;
     const draw = () => {
         waits = false;
+        if (gone)
+            return;
         const dense = window.devicePixelRatio || 1;
         const [width, height] = [Math.round(canvas.clientWidth * dense), Math.round(canvas.clientHeight * dense)];
         if (!width || !height)
@@ -982,14 +985,21 @@ function bindLine(canvas, options) {
         waits = true;
         window.requestAnimationFrame(draw);
     };
-    new window.ResizeObserver(ask).observe(canvas);
+    const sizes = new window.ResizeObserver(ask);
+    sizes.observe(canvas);
     ask();
     return {
         show(values) {
+            if (gone)
+                return;
             if (last?.length !== values.length)
                 last = new Float32Array(values.length);
             last.set(values);
             ask();
+        },
+        remove() {
+            gone = true;
+            sizes.disconnect();
         },
     };
 }
@@ -2127,6 +2137,10 @@ function bindMeter(canvas, options = {}) {
     let over = false;
     let waits = false;
     let gone = false;
+    canvas.setAttribute("role", "meter");
+    canvas.setAttribute("aria-valuemin", String(low));
+    canvas.setAttribute("aria-valuemax", String(high));
+    canvas.setAttribute("aria-valuenow", String(low));
     const place = (linear) => {
         const level = linear > 0 ? 20 * Math.log10(linear) : -Infinity;
         if (level <= low)
@@ -2195,12 +2209,19 @@ function bindMeter(canvas, options = {}) {
             now = channels.map(({ peak, rms }) => ({ peak, rms }));
             held = now.map(({ peak }, c) => (held[c] && held[c].peak > peak ? held[c] : { peak, until: at + HOLD_MS }));
             over || (over = now.some(({ peak }) => peak >= 1));
+            const maxPeak = now.reduce((m, c) => Math.max(m, c.peak), 0);
+            const peakDb = maxPeak > 0 ? Math.max(low, Math.min(high, 20 * Math.log10(maxPeak))) : low;
+            canvas.setAttribute("aria-valuenow", peakDb.toFixed(1));
             ask();
         },
         remove() {
             gone = true;
             sizes.disconnect();
             canvas.removeEventListener("pointerdown", out);
+            canvas.removeAttribute("role");
+            canvas.removeAttribute("aria-valuemin");
+            canvas.removeAttribute("aria-valuemax");
+            canvas.removeAttribute("aria-valuenow");
         },
     };
 }
