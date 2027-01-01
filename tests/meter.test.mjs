@@ -60,3 +60,19 @@ test("many levels in one picture of the screen are drawn once, and a removed met
   made.remove();
   assert.deepEqual([high(picture(), "peak"), clock.sizes], [[], 0]);
 });
+
+test("with a label the meter has a name, which goes when the meter does", () => {
+  const attributes = {};
+  const window = { devicePixelRatio: 1, requestAnimationFrame() {}, performance: { now: () => 0 }, ResizeObserver: class { observe() {} disconnect() {} } };
+  const canvas = Object.assign(new EventTarget(), {
+    ownerDocument: { defaultView: window }, getContext: () => ({}),
+    setAttribute: (name, value) => { attributes[name] = value; }, removeAttribute: (name) => { delete attributes[name]; },
+  });
+  const named = bindMeter(canvas, { label: "Level of the drums" });
+  assert.deepEqual([attributes.role, attributes["aria-label"]], ["meter", "Level of the drums"]);
+  named.remove();
+  assert.deepEqual(attributes, {});
+  attributes["aria-label"] = "The page's own";
+  bindMeter(canvas).remove();
+  assert.deepEqual(attributes, { "aria-label": "The page's own" });
+});

@@ -32,7 +32,7 @@ overload (`connectMeterStream` feeds it at display rate from push, pull, or `Mes
 several fingers and the computer's keyboard, which light up when something else plays, a **line view** for a wave or a filter's curve, and a
 **piano roll**: notes on a grid, drawn, moved and shaped with a mouse, fingers or the keyboard. A **curve lane** does the same for the points of
 a curve over time, for automation. And there is a **waveform view**: a recording at any zoom, with a stretch that a hand marks and a play head. A **transport display** shows
-bar, beat and time in digits that stand still while they count. And **rows of steps** make a pattern, tapped or drawn with one stroke.
+bar, beat and time in digits that stand still while they count. Over a wave there can be **named handles**, for a sample's ends and its loop, and a **picture of a wave** is for a list or a card. And **rows of steps** make a pattern, tapped or drawn with one stroke.
 
 The first target is web technology (TypeScript, for browser and Electron user interfaces). A Rust-native widget set may
 follow if Rust user interfaces ask for it.
@@ -122,12 +122,13 @@ bindFader(document.querySelector("#level"), document.querySelector("#levelText")
   onInput: (level) => console.log("the track goes to", level),
 });
 // With the fader's scale and half of its cap free, 0 dB is at the same height on both.
-const meter = bindMeter(document.querySelector("#meter"), { low: -100, high: 6, scale, inset: FADER_CAP / 2 });
+const meter = bindMeter(document.querySelector("#meter"), { low: -100, high: 6, scale, inset: FADER_CAP / 2, label: "Level of the track" });
 meter.show([{ peak: 0.5, rms: 0.2 }, { peak: 0.4, rms: 0.2 }]); // left and right; 1 is full level
 ```
 
 The fader's look is in `--fader-width` (44px), `--fader-height` (180px), `--fader-cap`, `--fader-mark` and `--fader-track`, the meter's
 in `--meter-average`, `--meter-peak`, `--meter-over` and `--meter-ground`. A press on the meter puts its lamp out.
+A screen reader says the meter's `label` and its highest peak in decibels.
 
 A pan control, for `<input id="pan" type="range" min="-100" max="100" value="0" aria-label="Pan">` and an `<output id="panText">`:
 
@@ -339,6 +340,45 @@ best.divide(parts);
 
 Alt and an arrow move the cut nearest to the play head by a tenth of `step`, and a screen reader hears where it is.
 Your application says what a cut may do: one that must stay between its neighbours is held there by `cut`.
+
+Where the wave is only looked at, in a list or on a card, take the picture, for `<canvas id="small" style="width: 160px; height: 32px"></canvas>`:
+
+```ts
+import { bindWaveformDisplay } from "@signalsandsorcery/glyphwork";
+
+const small = bindWaveformDisplay(document.querySelector("#small"), { label: "Take 3", bar: 2 });
+small.show(recording); // the same as above, or null
+```
+
+It takes no press, no key and no focus. Without a `label` a screen reader passes it by, which is right where the name stands beside it.
+Its colour is `--wave-line`; after you change it, call `refresh`.
+
+Handles with names lie over a wave: a sample's start and end, its loop, a fade. The wave is in an element of its own inside of theirs, for
+`<div id="sample" style="height: 160px"><canvas id="sound" style="width: 100%; height: 100%"></canvas></div>`:
+
+```ts
+import { bindWaveformHandles } from "@signalsandsorcery/glyphwork";
+
+let places = { start: 0, end: 480000, loop: 96000 };
+let before = places;
+const show = () => handles.show([
+  { id: "start", name: "Start", at: places.start },
+  { id: "end", name: "End", at: places.end, side: "before" }, // its grip lies on this side of its line
+  { id: "loop", name: "Loop start", at: places.loop, grip: "bottom", colour: "#7fd1a2" },
+], 480000);
+const handles = bindWaveformHandles(document.querySelector("#sample"), {
+  grab: () => { before = places; },
+  move: (id, frame) => { places = { ...before, [id]: frame }; show(); }, // what one may do, and which it pushes, is yours to say
+  drop: (id) => console.log("one step for Undo", id),
+  cancel: () => { places = before; show(); },
+}, { format: (frame) => `${(frame / 48000).toFixed(3)} s`, step: 480 });
+show();
+```
+
+The Tab key goes from handle to handle, and a screen reader says the name and the place. An arrow moves a handle by `step`, with Shift by a
+tenth of it, Page Up and Page Down by ten, and Home and End go to the ends. Escape puts back what the hand has moved. Between the handles a
+press goes to the wave, so `bindWaveform` works there too. If you zoom, give `look(from, to)` to both. A handle out of view can still be reached
+with Tab: `reveal(id, frame)` tells you, so that you can show it. The colour is each handle's `colour`, or `--wave-handle`.
 
 ### In a page without a bundler
 

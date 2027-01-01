@@ -1,5 +1,6 @@
-/* Glyphwork 0.1.0, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources be3f13c3f9572c3637a2a3d62cd83adcab8ecd307dfa1889330e65994a1da409 */
+/* Glyphwork 0.1.0, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources 143d3bd99d8bedf0a4b7c4acc968a0df32c55e6b2b06595bf243ba39bb82e25c */
 /** A view of a recording: its wave, a stretch that a hand marks, a play head, and parts with colours and cuts between them. */
+import { drawWave } from "./wave-picture.js";
 const STILL_PX = 6;
 const [MOUSE, FINGER] = [8, 24];
 const COLOURS = { line: "#aab7c6", played: "", stretch: "#8db4ee", head: "#ffb765", cut: "#f2f4f6", pointer: "#ffffff66" };
@@ -49,50 +50,10 @@ export function bindWaveform(host, on, options) {
             return already;
         const made = page.createElement("canvas");
         [made.width, made.height] = [width, height];
-        drawWave(of, made.getContext("2d"), colour, width, height, dense);
+        drawWave(of, made.getContext("2d"), { view, colour, width, height, dense, bar });
         pictures.set(colour, made);
         return made;
     };
-    function drawWave(of, pen, colour, width, height, dense) {
-        const { frames, peaks, top = 1, channels = 1 } = of;
-        pen.fillStyle = pen.strokeStyle = colour;
-        const [from, to] = [Math.max(0, Math.floor(view[0])), Math.min(frames, Math.ceil(view[1]))];
-        const [left, right] = [xOf(from, width), xOf(to, width)];
-        const wide = bar ? Math.max(1, Math.round(bar * dense)) : 1;
-        const each = bar ? wide + Math.max(1, Math.round(wide / 2)) : 1;
-        const columns = Math.floor((right - left) / each);
-        if (to <= from || columns < 1)
-            return;
-        const lane = height / channels;
-        for (let channel = 0; channel < channels; channel += 1) {
-            const y = (sample) => lane * (channel + 0.5) - (Math.min(top, Math.max(-top, sample)) / top) * (lane / 2 - dense);
-            if (to - from < columns) {
-                // So close that each sample has more than a column: a line through them.
-                const samples = peaks.call(of, from, to, to - from, channel);
-                pen.lineWidth = 1.5 * dense;
-                pen.lineJoin = "round";
-                pen.beginPath();
-                for (let n = 0; n < to - from; n += 1)
-                    pen.lineTo(xOf(from + n + 0.5, width), y(samples[2 * n]));
-                pen.stroke();
-                // And a dot for each when there is room.
-                const apart = (right - left) / (to - from);
-                if (apart > 5 * dense)
-                    for (let n = 0; n < to - from; n += 1) {
-                        pen.beginPath();
-                        pen.arc(xOf(from + n + 0.5, width), y(samples[2 * n]), Math.min(apart / 5, 3 * dense), 0, 2 * Math.PI);
-                        pen.fill();
-                    }
-                continue;
-            }
-            const values = peaks.call(of, from, to, columns, channel);
-            for (let n = 0; n < columns; n += 1) {
-                const [low, high] = [y(values[2 * n]), y(values[2 * n + 1])];
-                const tall = Math.max(wide, dense, low - high);
-                pen.fillRect(left + n * each, (low + high - tall) / 2, wide, tall);
-            }
-        }
-    }
     let due = 0;
     const paint = () => {
         due || (due = window.requestAnimationFrame(() => {

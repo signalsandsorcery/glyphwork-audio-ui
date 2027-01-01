@@ -10,6 +10,8 @@ export interface MeterOptions {
   scale?: Scale;
   /** Pixels that stay free above and below the bars, for example half of a fader's cap. The lamp is in them. */
   inset?: number;
+  /** What it measures, such as "Level of the drums": a screen reader says it before the decibels. Without it the canvas needs an `aria-label` of the page's, or `aria-hidden`. */
+  label?: string;
 }
 
 export interface Meter {
@@ -24,10 +26,11 @@ const LAMP = 4;
 
 /**
  * Makes `canvas` a meter. Its size comes from the page's style, and it is sharp on dense screens. Its colours are the style properties
- * `--meter-average`, `--meter-peak`, `--meter-over` and `--meter-ground`. A press on it puts the lamp out. It is for the eye only.
+ * `--meter-average`, `--meter-peak`, `--meter-over` and `--meter-ground`. A press on it puts the lamp out.
+ * A screen reader finds the highest peak of now, in decibels.
  */
 export function bindMeter(canvas: HTMLCanvasElement, options: MeterOptions = {}): Meter {
-  const { low = -60, high = 6, scale, inset = LAMP + 2 } = options;
+  const { low = -60, high = 6, scale, inset = LAMP + 2, label } = options;
   const window = canvas.ownerDocument.defaultView!;
   const pen = canvas.getContext("2d")!;
   let now: MeterReading[] = [];
@@ -36,6 +39,7 @@ export function bindMeter(canvas: HTMLCanvasElement, options: MeterOptions = {})
   let waits = false;
   let gone = false;
   canvas.setAttribute?.("role", "meter");
+  if (label) canvas.setAttribute?.("aria-label", label);
   canvas.setAttribute?.("aria-valuemin", String(low));
   canvas.setAttribute?.("aria-valuemax", String(high));
   canvas.setAttribute?.("aria-valuenow", String(low));
@@ -110,6 +114,7 @@ export function bindMeter(canvas: HTMLCanvasElement, options: MeterOptions = {})
       sizes.disconnect();
       canvas.removeEventListener("pointerdown", out);
       canvas.removeAttribute?.("role");
+      if (label) canvas.removeAttribute?.("aria-label");
       canvas.removeAttribute?.("aria-valuemin");
       canvas.removeAttribute?.("aria-valuemax");
       canvas.removeAttribute?.("aria-valuenow");

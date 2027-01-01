@@ -1,21 +1,7 @@
-/* Glyphwork 0.1.0, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources be3f13c3f9572c3637a2a3d62cd83adcab8ecd307dfa1889330e65994a1da409 */
+/* Glyphwork 0.1.0, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources 143d3bd99d8bedf0a4b7c4acc968a0df32c55e6b2b06595bf243ba39bb82e25c */
 /** A view of a recording: its wave, a stretch that a hand marks, a play head, and parts with colours and cuts between them. */
-export interface Wave {
-    /** How long it is. */
-    frames: number;
-    /** How many frames an arrow key moves: those of a second, or of a beat. */
-    step: number;
-    /**
-     * The lowest and the highest sample in each of `columns` equal parts between two frames: low, high, low, high. It is asked when the
-     * wave is shown and when the view or the size changes, not for each picture while it plays. `channel` counts from 0; it is asked
-     * for one after the other, and what it gave for the one before is not looked at again.
-     */
-    peaks(from: number, to: number, columns: number, channel: number): ArrayLike<number>;
-    /** How many channels it shows, the first one on top: 1. */
-    channels?: number;
-    /** The sample value at the upper edge: 1. A quiet recording fills the height with its own loudest sample here. */
-    top?: number;
-}
+import type { Wave } from "./wave-picture.js";
+export type { Wave } from "./wave-picture.js";
 /** Two frames, the smaller one first. */
 export type Stretch = readonly [from: number, to: number];
 /** A part of the view, from `from` to where the next one begins. */

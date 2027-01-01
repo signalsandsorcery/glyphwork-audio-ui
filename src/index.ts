@@ -131,3 +131,5 @@ export * from "./meter.js";
 export * from "./meter-bridge.js";
 export * from "./curve.js";
 export * from "./waveform.js";
+export * from "./waveform-display.js";
+export * from "./waveform-handles.js";
