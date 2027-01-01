@@ -18,7 +18,7 @@ node scripts/build.mjs
 node --test tests/*.test.mjs
 ```
 
-This repository has no CI yet, so run them yourself before you push.
+[The CI workflow](.github/workflows/ci.yml) runs the same two commands, and fails when `dist/` is not what the build writes.
 
 `build.mjs` compiles to `build/`, which the tests read, and writes `dist/`: `glyphwork.js`, and each widget alone in `parts/`.
 Commit that folder with your change: a test fails when a file in it is older than the sources. It calls `tsc`, TypeScript's compiler;
