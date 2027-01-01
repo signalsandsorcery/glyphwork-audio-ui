@@ -34,7 +34,8 @@ export function drawWave(of: Wave, pen: CanvasRenderingContext2D, { view, colour
   const { frames, peaks, top = 1, channels = 1 } = of;
   pen.fillStyle = pen.strokeStyle = colour;
   const [from, to] = [Math.max(0, Math.floor(view[0])), Math.min(frames, Math.ceil(view[1]))];
-  const [left, right] = [x(from), x(to)];
+  // On whole dots: a column between two of them is smeared over both, and paler.
+  const [left, right] = [Math.round(x(from)), Math.round(x(to))];
   const wide = bar ? Math.max(1, Math.round(bar * dense)) : 1;
   const each = bar ? wide + Math.max(1, Math.round(wide / 2)) : 1;
   const columns = Math.floor((right - left) / each);

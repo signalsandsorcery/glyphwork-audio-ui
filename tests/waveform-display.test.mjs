@@ -61,3 +61,11 @@ test("no hand and no key does anything, and once it is removed it draws no more"
   display.remove();
   assert.deepEqual([made.frames.length, made.watched], [0, 0]);
 });
+
+test("each column is on a dot of its own, wherever the wave begins", () => {
+  const { display, wave, draw } = picture();
+  display.show(wave);
+  display.look(-123, 877);
+  const lefts = draw().map(([, left]) => left);
+  assert.deepEqual(lefts, Array.from({ length: 175 }, (_, n) => 25 + n));
+});
