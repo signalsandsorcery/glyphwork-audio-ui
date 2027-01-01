@@ -8,7 +8,7 @@ Glyphwork is the component for the familiar controls and displays of an audio ap
 [Signals & Sorcery](https://signalsandsorcery.com/), a platform for creating and playing interactive music, and one of the open-source audio
 components its apps are built from. It works on its own in your application.
 
-**Status: [Ready to use](https://signalsandsorcery.com/components/#what-the-status-means).** Twelve widgets, ten of them at work in our [example apps](https://signalsandsorcery.com/examples/), which run in Chrome and in WebKit, Safari's engine. It is not on npm yet: take [one file](dist) from this repository. [The source entry](src/index.ts) includes meter, transport, waveform
+**Status: [Ready to use](https://signalsandsorcery.com/components/#what-the-status-means).** Twelve widgets, ten of them at work in our [example apps](https://signalsandsorcery.com/examples/), which run in Chrome and in WebKit, Safari's engine. It is not on npm yet: [install it from this repository](#how-it-is-used), or take [one file](dist). [The source entry](src/index.ts) includes meter, transport, waveform
 and stem-control helpers and types, [a slider](src/slider.ts), [a knob](src/knob.ts), [a fader](src/fader.ts), [a pan control](src/pan.ts), [a level meter](src/meter.ts),
 [piano keys](src/keyboard.ts), [a line view](src/line.ts), [a piano roll](src/piano-roll.ts), [a curve lane](src/curve.ts), [a waveform view](src/waveform.ts), [a transport display](src/transport.ts) and [rows of steps](src/steps.ts). The sections below describe the widget design.
 
@@ -38,6 +38,15 @@ The first target is web technology (TypeScript, for browser and Electron user in
 follow if Rust user interfaces ask for it.
 
 ## How it is used
+
+```sh
+npm install github:signalsandsorcery/glyphwork-audio-ui#<commit>
+```
+
+Put a commit there and not `main`, so that it changes when you want it to. It is built already, brings its types and installs nothing else. In a
+page without a bundler, take [the script](#in-a-page-without-a-bundler).
+
+The examples are as short as we could make them. With TypeScript's `strict`, put a `!` after each `querySelector(…)`: it can't know that your page has the element.
 
 ```ts
 import {
@@ -293,7 +302,7 @@ what is heard. Its colours are `--curve-line`, `--curve-point`, `--curve-chosen`
 A recording, in an empty `<div id="wave" style="height: 160px"></div>`:
 
 ```ts
-import { bindWaveform, downsamplePeaks } from "@signalsandsorcery/glyphwork";
+import { bindWaveform, downsamplePeaks, type Wave } from "@signalsandsorcery/glyphwork";
 
 const samples = Float32Array.from({ length: 480000 }, (_, n) => Math.sin(n / 40) * Math.exp(-(n % 48000) / 9000)); // ten seconds at 48,000 Hz
 const wave = bindWaveform(document.querySelector("#wave"), {
@@ -301,11 +310,12 @@ const wave = bindWaveform(document.querySelector("#wave"), {
   stretch: (marked) => wave.mark(marked), // two frames, or null
   drop: () => console.log("the hand let go: repeat this stretch"),
 }, { label: "Place in the recording", format: (frame) => `${Math.floor(frame / 48000)} s` });
-wave.show({
+const recording: Wave = {
   frames: samples.length,
   step: 48000, // what an arrow key moves
   peaks: (from, to, columns) => downsamplePeaks(samples.subarray(from, to), columns).flatMap(({ min, max }) => [min, max]),
-});
+};
+wave.show(recording);
 ```
 
 A press goes to a place, a drag marks a stretch, and its edges can be moved. With Shift a press moves one end, and the hand goes on from there. The arrows go along, with Shift they mark, and Escape takes

@@ -14,12 +14,13 @@ Read [README.md](README.md) first: it says what exists today and what is planned
 ## Before you push
 
 ```sh
-node scripts/build.mjs
-node --test tests/*.test.mjs
+npm run build   # node scripts/build.mjs
+npm test        # node --test tests/*.test.mjs
 ```
 
 [The CI workflow](.github/workflows/ci.yml) runs the same two commands, and fails when `dist/` is not what the build writes.
 
-`build.mjs` compiles to `build/`, which the tests read, and writes `dist/`: `glyphwork.js`, and each widget alone in `parts/`.
+`build.mjs` compiles to `build/`, which the tests read, and writes `dist/`: `glyphwork.js`, each widget alone in `parts/`,
+and the modules with their types in `esm/`, which is what `import` from the package gets.
 Commit that folder with your change: a test fails when a file in it is older than the sources. It calls `tsc`, TypeScript's compiler;
 this repository does not install one, and `TSC=<path>` names another. The commands were run with TypeScript 5.9 and Node 22. The package is not on npm.

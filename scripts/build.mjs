@@ -1,5 +1,6 @@
 // Compiles src/ to build/ for the tests, and joins it to dist/glyphwork.js: one plain script that puts everything on the object
 // `Glyphwork`, for pages without a bundler. dist/parts/ has each widget alone, with what it needs.
+// dist/esm/ has the same as modules with their types: it is what `import` from the package gets.
 // `node scripts/build.mjs` needs TypeScript's `tsc`; TSC names another one.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -47,6 +48,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const code = (name) => read(`build/${name}.js`);
   const { version } = JSON.parse(read("package.json"));
   const write = (file, text) => writeFileSync(new URL(`dist/${file}`, root), `/* Glyphwork ${version}, MIT, https://github.com/signalsandsorcery/glyphwork-audio-ui. Built by scripts/build.mjs from sources ${sources()} */\n${text}`);
+  rmSync(new URL("dist/esm/", root), { recursive: true, force: true });
+  mkdirSync(new URL("dist/esm/", root), { recursive: true });
+  for (const name of names.map((name) => name.slice(0, -3))) for (const end of ["js", "d.ts"]) write(`esm/${name}.${end}`, read(`build/${name}.${end}`));
   rmSync(new URL("dist/parts/", root), { recursive: true, force: true });
   mkdirSync(new URL("dist/parts/", root), { recursive: true });
   write("glyphwork.js", join(names.map((name) => name.slice(0, -3)), code));
