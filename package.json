@@ -1,7 +1,7 @@
 {
   "name": "@signalsandsorcery/glyphwork",
   "version": "0.1.0",
-  "description": "Generic audio UI primitives (meters, faders, transport, waveforms) — data in, intentions out.",
+  "description": "Audio controls for web pages: sliders, knobs, faders, meters, waveforms, piano keys and a piano roll, with no dependencies",
   "type": "module",
   "main": "./dist/esm/index.js",
   "types": "./dist/esm/index.d.ts",
@@ -25,5 +25,21 @@
     "test": "node --test tests/*.test.mjs"
   },
   "license": "MIT",
-  "repository": "https://github.com/signalsandsorcery/glyphwork-audio-ui"
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/signalsandsorcery/glyphwork-audio-ui.git"
+  },
+  "homepage": "https://signalsandsorcery.com/components/glyphwork-audio-ui/",
+  "bugs": "https://github.com/signalsandsorcery/glyphwork-audio-ui/issues",
+  "keywords": [
+    "signals-and-sorcery",
+    "audio",
+    "ui",
+    "knob",
+    "fader",
+    "level-meter",
+    "waveform",
+    "piano-roll",
+    "web-audio"
+  ]
 }
